@@ -60,10 +60,10 @@
     return isAdmin() || (state.allowedStages && state.allowedStages.length > 0);
   }
 
-function isOpen(o) {
-  const s = String(o.overallStatus || '').toLowerCase();
-  return s !== 'completed' && s !== 'refunded' && s !== 'cancelled' && s !== 'closed' && s !== 'done';
-}
+  function isOpen(o) {
+    const s = String(o.overallStatus || '').toLowerCase();
+    return s !== 'completed' && s !== 'refunded' && s !== 'cancelled';
+  }
 
   function isTerminal(stage) {
     return ['DISPATCHED', 'REFUNDED', 'CANCELLED'].indexOf(String(stage || '').toUpperCase()) !== -1;
@@ -493,39 +493,34 @@ function isOpen(o) {
 
   /* ── Kanban ──────────────────────────────────────────────────────────── */
 
-function renderKanban() {
-  const filter = ($('#kanban-filter') && $('#kanban-filter').value) || 'open';
-  const q = ($('#kanban-search') && $('#kanban-search').value) || '';
-  let list = filteredOrders(filter === 'mine' ? 'mine' : filter, q);
+  function renderKanban() {
+    const filter = ($('#kanban-filter') && $('#kanban-filter').value) || 'open';
+    const q = ($('#kanban-search') && $('#kanban-search').value) || '';
+    let list = filteredOrders(filter === 'mine' ? 'mine' : filter, q);
 
-  const board = $('#kanban-board');
-  if (!board) return;
+    const board = $('#kanban-board');
+    if (!board) return;
 
-  board.innerHTML = KANBAN_STAGES.map(stage => {
-    const colOrders = list.filter(o => {
-      let s = String(o.currentStage || '').toUpperCase().trim();
-      // Fallback: empty or unknown stage → treat as STOCK_CHECK
-      if (!s || KANBAN_STAGES.indexOf(s) === -1) s = 'STOCK_CHECK';
-      return s === stage;
-    });
-    return `
-      <div class="kanban-col">
-        <div class="kanban-col-head">
-          <span>${esc(stageLabel(stage))}</span>
-          <span class="count">${colOrders.length}</span>
-        </div>
-        <div class="kanban-cards">
-          ${colOrders.map(o => `
-            <div class="kanban-card ${delayVal(o) > 0 ? 'late' : ''}" onclick="App.openDetail('${esc(o.orderId)}')">
-              <div class="kc-id">${esc(o.orderId)}</div>
-              <div class="kc-name">${esc(o.clientName || '')}</div>
-              <div class="kc-meta">${money(o.orderValue)} · ${esc(o.city || '')}</div>
-              ${delayVal(o) > 0 ? `<div class="kc-late">+${delayVal(o).toFixed(0)}h</div>` : ''}
-            </div>`).join('') || '<div class="empty-hint small">Empty</div>'}
-        </div>
-      </div>`;
-  }).join('');
-}
+    board.innerHTML = KANBAN_STAGES.map(stage => {
+      const colOrders = list.filter(o => String(o.currentStage || '').toUpperCase() === stage);
+      return `
+        <div class="kanban-col">
+          <div class="kanban-col-head">
+            <span>${esc(stageLabel(stage))}</span>
+            <span class="count">${colOrders.length}</span>
+          </div>
+          <div class="kanban-cards">
+            ${colOrders.map(o => `
+              <div class="kanban-card ${delayVal(o) > 0 ? 'late' : ''}" onclick="App.openDetail('${esc(o.orderId)}')">
+                <div class="kc-id">${esc(o.orderId)}</div>
+                <div class="kc-name">${esc(o.clientName || '')}</div>
+                <div class="kc-meta">${money(o.orderValue)} · ${esc(o.city || '')}</div>
+                ${delayVal(o) > 0 ? `<div class="kc-late">+${delayVal(o).toFixed(0)}h</div>` : ''}
+              </div>`).join('') || '<div class="empty-hint small">Empty</div>'}
+          </div>
+        </div>`;
+    }).join('');
+  }
 
   /* ── Due / Late ──────────────────────────────────────────────────────── */
 
@@ -706,6 +701,9 @@ function renderKanban() {
         </div>`).join('') : '<div class="empty-hint">No items</div>';
     }
 
+    // NEW: Journey section
+    renderOrderJourney(o);
+
     // Decision / Action area (core of new flow)
     renderActions(o);
 
@@ -835,40 +833,37 @@ function renderKanban() {
 
   /* ── Actions ─────────────────────────────────────────────────────────── */
 
-async function doDecision(toStage, decisionOrOutcome) {
-  const o = state.selected;
-  if (!o) return;
-
-  // Optimistic UI update
-  const oldStage = o.currentStage;
-  o.currentStage = toStage;
-  o.overallStatus = (toStage === 'DISPATCHED') ? 'Completed' : 
-                    (toStage === 'REFUNDED') ? 'Refunded' : o.overallStatus;
-  renderDetail(o);
-  toast('Updating…', 'ok');
-
-  setLoading(true);
-  try {
+  async function doDecision(toStage, decisionOrOutcome) {
+    const o = state.selected;
+    if (!o) return;
     const notes = ($('#action-notes') && $('#action-notes').value) || '';
     const related = ($('#action-related') && $('#action-related').value) || '';
-    const res = await rpc('recordStageEvent', [
-      o.orderId, toStage, decisionOrOutcome || '', notes, related
-    ], 45000);
 
-    if (!res || !res.success) {
-      // Revert on failure
-      o.currentStage = oldStage;
-      renderDetail(o);
-      toast((res && res.error) || 'Failed', 'error');
-      return;
+    const label = stageLabel(toStage) + (decisionOrOutcome ? ' (' + decisionOrOutcome + ')' : '');
+    if (!confirm('Confirm: move to ' + label + '?')) return;
+
+    setLoading(true);
+    try {
+      const res = await rpc('recordStageEvent', [
+        o.orderId,
+        toStage,
+        decisionOrOutcome || '',
+        notes,
+        related
+      ], 45000);
+
+      if (!res || !res.success) {
+        toast((res && res.error) || 'Action failed', 'error');
+        return;
+      }
+      toast('Updated → ' + stageLabel(toStage), 'ok');
+      await refresh(true);
+      // reload detail
+      await openDetail(o.orderId);
+    } finally {
+      setLoading(false);
     }
-    toast('Updated → ' + stageLabel(toStage), 'ok');
-    await refresh(true);          // silent background refresh
-    await openDetail(o.orderId);  // reload fresh
-  } finally {
-    setLoading(false);
   }
-}
 
   async function saveCourier() {
     const o = state.selected;
@@ -926,7 +921,7 @@ async function doDecision(toStage, decisionOrOutcome) {
     toggleSidebar, toggleCollapse, toggleTheme, globalSearch,
     openDetail, closeDetail, doDecision,
     saveCourier, saveOrderEdit, onCourierChange,
-    renderKanban, renderFmsSheet, renderRefund, clearCache
+    renderKanban, renderFmsSheet, renderRefund
   };
 
   // Init
@@ -938,32 +933,61 @@ async function doDecision(toStage, decisionOrOutcome) {
 
 
 
-async function clearCache() {
-  if (!confirm('Cache clear + full sync? Data thodi der mein fresh aayega.')) return;
-  setLoading(true);
-  toast('Clearing cache…', 'ok');
-  try {
-    // Force sync (secret Vercel env se aata hai, yahan relative call)
-    const r = await fetch('/api/sync?force=1&secret=' + encodeURIComponent(window.SYNC_SECRET || ''), {
-      method: 'GET',
-      cache: 'no-store'
-    });
-    const data = await r.json();
-    if (data && data.success) {
-      toast('Cache cleared. Refreshing…', 'ok');
-    } else {
-      toast('Sync triggered (or check secret)', 'ok');
-    }
-    await refresh(false);
-  } catch (e) {
-    toast('Clear request sent. Refresh manually if needed.', 'ok');
-    await refresh(false);
-  } finally {
-    setLoading(false);
-  }
+function renderOrderJourney(o) {
+  const container = $('#order-journey');
+  if (!container) return;
+
+  const stages = (state.stages || []).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+  const events = (o.events || []).slice().sort((a, b) => 
+    new Date(a.eventTimestamp || 0) - new Date(b.eventTimestamp || 0)
+  );
+
+  const completedStages = new Set();
+  events.forEach(e => {
+    if (e.toStage) completedStages.add(String(e.toStage).toUpperCase());
+  });
+
+  const current = String(o.currentStage || '').toUpperCase();
+
+  let html = '<div class="journey-list">';
+  stages.forEach((st, idx) => {
+    const code = String(st.stageCode || '').toUpperCase();
+    const isDone = completedStages.has(code) && code !== current;
+    const isCurrent = code === current;
+    const isFuture = !isDone && !isCurrent;
+
+    const stageEvents = events.filter(e => 
+      String(e.toStage || '').toUpperCase() === code || 
+      String(e.fromStage || '').toUpperCase() === code
+    );
+    const lastEvent = stageEvents[stageEvents.length - 1];
+
+    const planned = st.tatOfficeHours || st.tatOfficeDays || '—';
+    const actual = lastEvent ? (lastEvent.eventTimestamp || '') : '';
+    const doneBy = lastEvent ? (lastEvent.doneBy || '') : '';
+
+    let statusClass = 'future';
+    let statusText = 'Not started';
+    if (isDone) { statusClass = 'done'; statusText = 'Completed'; }
+    if (isCurrent) { statusClass = 'current'; statusText = 'In progress'; }
+
+    html += `
+      <div class="journey-item ${statusClass}">
+        <div class="j-num">${idx + 1}</div>
+        <div class="j-body">
+          <div class="j-title">
+            <strong>${esc(st.stageName || code)}</strong>
+            <span class="j-badge ${statusClass}">${statusText}</span>
+          </div>
+          <div class="j-meta">
+            ${esc(st.defaultOwner || '—')} · Planned: ${planned} hrs
+          </div>
+          ${actual ? `<div class="j-actual">Actual: ${esc(actual)} · ${esc(doneBy)}</div>` : ''}
+          ${lastEvent && lastEvent.notes ? `<div class="j-note">${esc(lastEvent.notes)}</div>` : ''}
+        </div>
+      </div>`;
+  });
+  html += '</div>';
+  container.innerHTML = html;
 }
-
-
-
-
 
