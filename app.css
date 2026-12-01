@@ -1216,3 +1216,204 @@ button, input, select { font-family: inherit; }
 .j-badge.current { background: #dbeafe; color: #1e40af; }
 .j-meta, .j-actual, .j-note { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 .j-note { font-style: italic; }
+
+
+
+
+/* ═══════════════════════════════════════════════════════════════
+   JOOLRY Order FMS — Modern Dashboard Look (app.css only)
+   Inspired by clean SaaS style · Fully responsive
+   ═══════════════════════════════════════════════════════════════ */
+
+:root {
+  --sidebar-bg: #0f172a;
+  --sidebar-text: #e2e8f0;
+  --sidebar-muted: #94a3b8;
+  --sidebar-active: #1e40af;
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --border: #e2e8f0;
+  --text: #0f172a;
+  --muted: #64748b;
+  --primary: #2563eb;
+  --primary-soft: #eff6ff;
+  --ok: #16a34a;
+  --warn: #d97706;
+  --danger: #dc2626;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --shadow: 0 1px 3px rgba(15,23,42,.06), 0 4px 12px rgba(15,23,42,.04);
+  --shadow-hover: 0 8px 24px rgba(15,23,42,.08);
+}
+
+html, body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', system-ui, sans-serif;
+}
+
+/* Sidebar — dark like reference */
+.sidebar {
+  background: var(--sidebar-bg) !important;
+  color: var(--sidebar-text);
+  border-right: none;
+  box-shadow: 2px 0 16px rgba(0,0,0,.12);
+}
+.sidebar-brand, .sidebar-user, .sidebar-foot {
+  border-color: rgba(255,255,255,.08);
+}
+.sidebar-title, .u-name { color: #fff; }
+.sidebar-sub, .u-role, .cache-txt { color: var(--sidebar-muted); }
+.nav-btn {
+  color: var(--sidebar-muted);
+  border-radius: 10px;
+  margin: 2px 10px;
+}
+.nav-btn:hover { background: rgba(255,255,255,.06); color: #fff; }
+.nav-btn.active {
+  background: var(--sidebar-active);
+  color: #fff;
+  font-weight: 600;
+}
+.nav-section { color: #64748b; padding-left: 22px; }
+
+/* Main area */
+.main { background: var(--bg); }
+.topbar {
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 3px rgba(15,23,42,.04);
+}
+.topbar-title { font-weight: 700; font-size: 18px; }
+.topbar-crumb { color: var(--muted); }
+
+/* Stats */
+.stats-row { gap: 16px; }
+.stat-card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px 16px;
+  transition: all .15s;
+}
+.stat-card:hover { box-shadow: var(--shadow-hover); transform: translateY(-2px); }
+.stat-n { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; }
+.stat-l { font-size: 12px; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }
+.stat-card.late .stat-n { color: var(--danger); }
+
+/* Cards */
+.card, .work-card, .kanban-col {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.card { padding: 18px; }
+.card-head h3 {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+/* Work / Order cards */
+.work-card {
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.work-card:hover {
+  box-shadow: var(--shadow-hover);
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}
+.wc-id { font-weight: 700; }
+.wc-stage {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.late-badge { color: var(--danger); font-weight: 600; }
+
+/* Kanban */
+.kanban-board { gap: 14px; }
+.kanban-col { padding: 8px; }
+.kanban-col-head {
+  font-weight: 700;
+  font-size: 13px;
+  padding: 10px 12px;
+  color: var(--text);
+}
+.kanban-card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  margin: 8px;
+  padding: 12px;
+  transition: all .12s;
+}
+.kanban-card:hover { border-color: var(--primary); box-shadow: var(--shadow); }
+
+/* Mini lists */
+.mini-row {
+  padding: 10px 8px;
+  border-radius: 8px;
+  transition: background .12s;
+}
+.mini-row:hover { background: #f1f5f9; }
+.mini-id { font-weight: 700; }
+
+/* Buttons */
+.btn {
+  border-radius: 10px;
+  font-weight: 600;
+}
+.btn.primary {
+  background: var(--primary);
+  border: none;
+}
+.btn.primary:hover { background: #1d4ed8; }
+
+/* Journey (if added) */
+.journey-item {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.journey-item.current { background: #eff6ff; border-left: 4px solid var(--primary); }
+.journey-item.done { border-left: 4px solid var(--ok); }
+
+/* Responsive */
+@media (max-width: 1024px) {
+  .dash-grid { grid-template-columns: 1fr; }
+  .stats-row { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 768px) {
+  .stats-row { grid-template-columns: 1fr; }
+  .sidebar { width: 260px; }
+  .top-actions { gap: 6px; }
+  .kanban-board { flex-direction: column; }
+  .kanban-col { min-width: 100%; }
+}
+
+/* Dark theme support */
+[data-theme="dark"] {
+  --bg: #0b1220;
+  --surface: #111827;
+  --border: #1f2937;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+}
+[data-theme="dark"] .topbar,
+[data-theme="dark"] .card,
+[data-theme="dark"] .stat-card,
+[data-theme="dark"] .work-card {
+  background: var(--surface);
+  border-color: var(--border);
+}
