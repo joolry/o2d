@@ -665,6 +665,8 @@ if (isAdmin() || !isViewer()) {
   html += '<input id="d-internal" placeholder="Internal notes" value="' + (o.internalNotes || '') + '" />';
   html += '<button class="btn primary" onclick="App.savePriority()">Save</button>';
   html += '</div>';
+  // Existing info items ke baad
+html += '<div class="info-item"><label>Next Action Due</label><div' + (isOverdue(o) ? ' class="late"' : '') + '>' + (o.nextActionDue || '—') + '</div></div>';
 }
   }
 
@@ -757,86 +759,42 @@ async function savePriority() {
     if ($('#d-auto')) $('#d-auto').value = (String(o.courierAutoUpdate || '').toLowerCase() === 'yes') ? 'Yes' : 'No';
   }
 
-  function renderActions(o) {
-    const box = $('#d-boxes');
-    if (!box) return;
-
-    const stage = String(o.currentStage || '').toUpperCase();
-    const canAct = canDoStage(stage) && isOpen(o) && !isTerminal(stage);
-
-    let html = `<div class="action-current">Current: <strong>${esc(stageLabel(stage))}</strong></div>`;
-
-    if (!canAct) {
-      if (isTerminal(stage)) {
-        html += `<div class="empty-hint">Order is ${esc(stageLabel(stage))} — no further actions.</div>`;
-      } else {
-        html += `<div class="empty-hint">You are not assigned to act on this stage.</div>`;
-      }
-      box.innerHTML = html;
-      return;
-    }
-
-    // Decision buttons based on current stage
+function renderActions(order) {
+  const stage = String(order.currentStage || '').toUpperCase();
+  const stageDef = (state.stages || []).find(s => String(s.stageCode).toUpperCase() === stage);
+  const nextStages = stageDef && stageDef.possibleNextStages ? stageDef.possibleNextStages.split(',') : [];
+  
+  let html = '<div class="action-current">Current: <strong>' + (stageDef ? stageDef.stageName : stage) + '</strong></div>';
+  
+  if (nextStages.length) {
     html += '<div class="action-buttons">';
-
-    if (stage === 'STOCK_CHECK') {
-      html += `
-        <button class="btn primary" onclick="App.doDecision('READY_PACKING','Available')">✓ Stock Available</button>
-        <button class="btn warn" onclick="App.doDecision('VENDOR_CONTACT','Not Available')">✗ Not Available → Vendor</button>`;
-    }
-    else if (stage === 'VENDOR_CONTACT') {
-      html += `
-        <button class="btn primary" onclick="App.doDecision('VENDOR_ARRANGE','Within_1_Week')">Within 1 week</button>
-        <button class="btn warn" onclick="App.doDecision('CLIENT_DECISION','More_Than_1_Week')">More than 1 week</button>
-        <button class="btn danger" onclick="App.doDecision('CLIENT_DECISION','Unavailable')">Unavailable</button>`;
-    }
-    else if (stage === 'VENDOR_ARRANGE') {
-      html += `
-        <button class="btn primary" onclick="App.doDecision('READY_PACKING','Arranged')">Product Arranged → Packing</button>
-        <button class="btn" onclick="App.doDecision('VENDOR_FOLLOWUP','')">Move to Follow-up</button>`;
-    }
-    else if (stage === 'VENDOR_FOLLOWUP') {
-      html += `
-        <button class="btn primary" onclick="App.doDecision('READY_PACKING','Received')">✓ Product Received</button>
-        <button class="btn" onclick="App.doDecision('VENDOR_FOLLOWUP','')">Log Follow-up (still waiting)</button>
-        <button class="btn warn" onclick="App.doDecision('CLIENT_DECISION','')">Back to Client Decision</button>`;
-    }
-    else if (stage === 'CLIENT_DECISION') {
-      html += `
-        <button class="btn primary" onclick="App.doDecision('READY_PACKING','Similar_Product')">Similar Product Accepted</button>
-        <button class="btn danger" onclick="App.doDecision('REFUND_PROCESS','Refund')">Request Refund</button>
-        <button class="btn" onclick="App.doDecision('VENDOR_FOLLOWUP','Wait')">Client Will Wait</button>`;
-    }
-    else if (stage === 'READY_PACKING') {
-      html += `<button class="btn primary" onclick="App.doDecision('PACKING','')">Start Packing</button>`;
-    }
-    else if (stage === 'PACKING') {
-      html += `<button class="btn primary" onclick="App.doDecision('DISPATCH','')">Packed → Dispatch</button>`;
-    }
-    else if (stage === 'DISPATCH') {
-      html += `<button class="btn primary" onclick="App.doDecision('TRACKING_UPDATE','')">Dispatched → Update Tracking</button>`;
-    }
-    else if (stage === 'TRACKING_UPDATE') {
-      html += `<button class="btn primary" onclick="App.doDecision('DISPATCHED','')">Mark Completed</button>`;
-    }
-    else if (stage === 'REFUND_PROCESS') {
-      html += `<button class="btn danger" onclick="App.doDecision('REFUNDED','Processed')">Refund Done</button>`;
-    }
-    else if (stage === 'DELAYED') {
-      html += `<button class="btn" onclick="App.doDecision('CLIENT_DECISION','')">Contact Client</button>`;
-    }
-
+    nextStages.forEach(function(ns) {
+      const code = ns.trim().toUpperCase();
+      const def = (state.stages || []).find(s => String(s.stageCode).toUpperCase() === code);
+      const label = def ? def.stageName : code;
+      html += '<button class="btn primary" onclick="App.doStage(\'' + code + '\')">' + label + '</button>';
+    });
     html += '</div>';
-
-    // Notes input for the action
-    html += `
-      <div class="action-notes">
-        <input id="action-notes" type="text" placeholder="Optional notes for this action…" />
-        <input id="action-related" type="text" placeholder="Related info (vendor name / similar product / amount)…" />
-      </div>`;
-
-    box.innerHTML = html;
   }
+  
+  // Decision buttons for specific stages
+  if (stage === 'STOCK_CHECK') {
+    html += '<div class="action-buttons">';
+    html += '<button class="btn ok" onclick="App.doStage(\'READY_PACKING\', \'Available\')">Available → Ready</button>';
+    html += '<button class="btn warn" onclick="App.doStage(\'VENDOR_CONTACT\', \'Not Available\')">Not Available → Vendor</button>';
+    html += '</div>';
+  }
+  if (stage === 'CLIENT_DECISION') {
+    html += '<div class="action-buttons">';
+    html += '<button class="btn" onclick="App.doStage(\'READY_PACKING\', \'Similar_Product\')">Similar Product</button>';
+    html += '<button class="btn danger" onclick="App.doStage(\'REFUND_PROCESS\', \'Refund\')">Refund</button>';
+    html += '<button class="btn" onclick="App.doStage(\'VENDOR_FOLLOWUP\', \'Wait\')">Wait</button>';
+    html += '</div>';
+  }
+  
+  html += '<div class="action-notes"><input id="d-notes" placeholder="Notes (optional)" /></div>';
+  return html;
+}
 
   function renderEvents(o) {
     // We put timeline under d-boxes or a dedicated area if present
@@ -1031,3 +989,56 @@ function renderOrderJourney(o) {
   html += '</div>';
   container.innerHTML = html;
 }
+
+async function doStage(toStage, decision) {
+  const orderId = state.detailId;
+  if (!orderId) return;
+  const notes = $('#d-notes') ? $('#d-notes').value : '';
+  const res = await rpc('recordStageEvent', [
+    state.user.username, state.user.role, state.user.name,
+    orderId, toStage, decision || '', notes, ''
+  ]);
+  if (res.success) {
+    toast('Stage updated');
+    closeDetail();
+    refresh();
+  } else {
+    toast(res.error || 'Failed', 'error');
+  }
+}
+
+function dueLabel(order) {
+  if (!order.nextActionDue) return '';
+  const due = new Date(String(order.nextActionDue).replace(' ', 'T'));
+  const now = new Date();
+  const isOverdue = due < now;
+  const txt = String(order.nextActionDue).slice(0, 16);
+  return '<span class="' + (isOverdue ? 'late-badge' : '') + '">' + (isOverdue ? 'Overdue: ' : 'Due: ') + txt + '</span>';
+}
+
+function isOverdue(order) {
+  if (!order.nextActionDue) return false;
+  try {
+    const due = new Date(String(order.nextActionDue).replace(' ', 'T'));
+    return due < new Date();
+  } catch (e) { return false; }
+}
+
+function renderFmsRow(o) {
+  const overdue = isOverdue(o);
+  const delay = Number(o.delayOfficeHrs) || 0;
+  return '<tr onclick="App.openDetail(\'' + o.orderId + '\')" class="' + (overdue || delay > 0 ? 'row-late' : '') + '">' +
+    '<td class="sticky-col">' + (o.shopifyNo || o.orderId) + '</td>' +
+    '<td>' + (o.clientName || '—') + '</td>' +
+    '<td>' + (o.orderValue ? '₹' + Number(o.orderValue).toLocaleString('en-IN') : '—') + '</td>' +
+    '<td>' + (o.city || '—') + '</td>' +
+    '<td><span class="stage-pill">' + (o.currentStage || '—') + '</span></td>' +
+    '<td>' + (o.stockStatus || '—') + '</td>' +
+    '<td>' + (o.vendorStatus || '—') + '</td>' +
+    '<td>' + (o.clientDecision || '—') + '</td>' +
+    '<td>' + (o.overallStatus || '—') + '</td>' +
+    '<td class="' + (delay > 0 ? 'late' : '') + '">' + (delay > 0 ? delay + 'h' : '—') + '</td>' +
+    '<td class="' + (overdue ? 'late' : '') + '">' + (o.nextActionDue ? String(o.nextActionDue).slice(0, 16) : '—') + '</td>' +
+    '</tr>';
+}
+
