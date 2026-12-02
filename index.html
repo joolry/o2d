@@ -3,75 +3,57 @@
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#F8F5F0" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#F7F4EE" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>JOOLRY Order FMS</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap"
+    rel="stylesheet" />
   <link rel="stylesheet" href="app.css" />
 </head>
 
 <body>
-  <!-- ═══════════════════════════════════════════════════════════════ LOGIN ══ -->
+  <!-- LOGIN -->
   <div id="login-screen" class="screen login-screen">
     <div class="login-bg"></div>
     <div class="login-card">
-      <div class="login-header">
-        <img class="login-logo" src="https://joolry.in/cdn/shop/files/Joolry_Logo_160x.png?v=1661766461" alt="JOOLRY"
-          onerror="this.style.display='none';this.nextElementSibling.style.display='block'" />
-        <div class="login-brand" style="display:none">JOOLRY</div>
-        <p class="login-sub">Order Flow Monitoring System</p>
+      <img class="login-logo" src="https://joolry.in/cdn/shop/files/Joolry_Logo_160x.png?v=1661766461" alt="JOOLRY"
+        onerror="this.style.display='none';this.nextElementSibling.style.display='block'" />
+      <div class="login-brand" style="display:none">JOOLRY</div>
+      <p class="login-sub">Order Flow Monitoring</p>
+      <label class="field-label">EMAIL ADDRESS</label>
+      <div class="input-wrap">
+        <span class="input-ico">✉</span>
+        <input id="login-user" type="email" placeholder="you@joolry.co.in" autocomplete="username" />
       </div>
-
-      <div class="login-form">
-        <label class="field-label">EMAIL ADDRESS</label>
-        <div class="input-wrap">
-          <span class="input-ico">✉</span>
-          <input id="login-user" type="email" placeholder="you@joolry.co.in" autocomplete="username" />
-        </div>
-
-        <label class="field-label">PASSWORD</label>
-        <div class="input-wrap">
-          <span class="input-ico">🔒</span>
-          <input id="login-pass" type="password" placeholder="••••••••" autocomplete="current-password" />
-        </div>
-
-        <button id="login-btn" class="btn primary full login-btn" onclick="App.doLogin()">
-          <span>Sign In</span>
-          <span class="btn-arrow">→</span>
-        </button>
-        <p id="login-error" class="error-text"></p>
+      <label class="field-label">PASSWORD</label>
+      <div class="input-wrap">
+        <span class="input-ico">🔒</span>
+        <input id="login-pass" type="password" placeholder="••••••••" autocomplete="current-password" />
       </div>
-
-      <div class="login-footer">
-        <p class="login-foot">JOOLRY Order FMS · v3.3 Smart Hybrid</p>
-        <p class="login-version">Internal Operations Tool</p>
-      </div>
+      <button id="login-btn" class="btn primary full login-btn" onclick="App.doLogin()">→ Sign In</button>
+      <p id="login-error" class="error-text"></p>
+      <p class="login-foot">JOOLRY Order FMS · v3.0 Smart Hybrid</p>
     </div>
   </div>
 
-  <!-- ═══════════════════════════════════════════════════════════════ APP ═══ -->
+  <!-- APP SHELL -->
   <div id="app-screen" class="app-shell" style="display:none">
-    <div id="global-loading" class="global-loading" style="display:none">
-      <div class="loading-spinner"></div>
-      <span>Syncing data…</span>
-    </div>
+    <div id="global-loading" class="global-loading" style="display:none">Syncing…</div>
 
-    <!-- SIDEBAR -->
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-brand">
-        <div class="brand-left">
-          <img class="sidebar-logo-img" src="https://joolry.in/cdn/shop/files/Joolry_Logo_160x.png?v=1661766461" alt="J"
-            onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
-          <div class="brand-mark" style="display:none">J</div>
-          <div class="brand-text">
-            <div class="sidebar-title">JOOLRY</div>
-            <div class="sidebar-sub">Order FMS</div>
-          </div>
+        <img class="sidebar-logo-img" src="https://joolry.in/cdn/shop/files/Joolry_Logo_160x.png?v=1661766461" alt="J"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+        <div class="brand-mark" style="display:none">J</div>
+        <div class="brand-text">
+          <div class="sidebar-title">JOOLRY</div>
+          <div class="sidebar-sub">Order FMS</div>
         </div>
       </div>
 
@@ -86,128 +68,137 @@
       <nav class="sidebar-nav" id="nav-tabs">
         <div class="nav-section">MAIN</div>
         <button class="nav-btn active" data-view="dashboard" onclick="App.setView('dashboard')">
-          <span class="nav-icon"><svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>
+          <span class="nav-icon"><svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2">
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" />
+            </svg></span>
           <span class="nav-label">Dashboard</span>
         </button>
 
         <div class="nav-section">WORK</div>
         <button class="nav-btn" data-view="mywork" onclick="App.setView('mywork')">
-          <span class="nav-icon"><svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg></span>
+          <span class="nav-icon"><svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2">
+              <path d="M9 11l3 3L22 4" />
+              <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11" />
+            </svg></span>
           <span class="nav-label">Pending Works</span>
-          <span class="nav-badge" id="badge-mywork"></span>
         </button>
         <button class="nav-btn" data-view="kanban" onclick="App.setView('kanban')">
-          <span class="nav-icon"><svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="5" height="18" rx="1"/><rect x="10" y="3" width="5" height="12" rx="1"/><rect x="17" y="3" width="5" height="8" rx="1"/></svg></span>
+          <span class="nav-icon"><svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2">
+              <rect x="3" y="3" width="5" height="18" rx="1" />
+              <rect x="10" y="3" width="5" height="12" rx="1" />
+              <rect x="17" y="3" width="5" height="8" rx="1" />
+            </svg></span>
           <span class="nav-label">By Stages</span>
         </button>
         <button class="nav-btn" data-view="due" onclick="App.setView('due')">
-          <span class="nav-icon"><svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+          <span class="nav-icon"><svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg></span>
           <span class="nav-label">Due Today</span>
-          <span class="nav-badge" id="badge-due"></span>
         </button>
         <button class="nav-btn" data-view="late" onclick="App.setView('late')">
-          <span class="nav-icon"><svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 4.3L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 4.3a2 2 0 00-3.4 0z"/></svg></span>
+          <span class="nav-icon"><svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2">
+              <path d="M12 9v4M12 17h.01" />
+              <path d="M10.3 4.3L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 4.3a2 2 0 00-3.4 0z" />
+            </svg></span>
           <span class="nav-label">Late Orders</span>
-          <span class="nav-badge warning" id="badge-late"></span>
         </button>
         <button class="nav-btn" data-view="refund" onclick="App.setView('refund')">
-          <span class="nav-icon"><svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v8M8 12h8"/><circle cx="12" cy="12" r="9"/></svg></span>
+          <span class="nav-icon"><svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2">
+              <path d="M12 8v8M8 12h8" />
+              <circle cx="12" cy="12" r="9" />
+            </svg></span>
           <span class="nav-label">Refunds</span>
         </button>
 
         <div class="nav-section">ORDERS</div>
         <button class="nav-btn" data-view="fms" onclick="App.setView('fms')">
-          <span class="nav-icon"><svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span>
+          <span class="nav-icon"><svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2">
+              <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+            </svg></span>
           <span class="nav-label">All Orders</span>
         </button>
       </nav>
 
       <div class="sidebar-foot">
-        <div class="cache-line">
-          <span class="cache-dot"></span>
-          <span class="cache-txt">Cache: auto</span>
-        </div>
-        <button class="theme-toggle" onclick="App.toggleTheme()" id="theme-btn">◐ Theme</button>
+        <div class="cache-line"><span class="cache-dot"></span><span class="cache-txt">Cache: auto</span></div>
+        <button class="theme-toggle" onclick="App.toggleTheme()" id="theme-btn" title="Toggle theme">◐ Theme</button>
         <button class="btn-link logout" onclick="App.doLogout()">← Sign Out</button>
       </div>
     </aside>
 
     <div class="sidebar-backdrop" id="sidebar-backdrop" onclick="App.toggleSidebar()"></div>
 
-    <!-- MAIN -->
     <main class="main">
       <header class="topbar">
-        <div class="topbar-left">
-          <button class="icon-btn collapse-btn" onclick="App.toggleCollapse()" title="Collapse sidebar">«</button>
-          <button class="icon-btn menu-btn" onclick="App.toggleSidebar()" title="Menu">☰</button>
-          <div class="topbar-center">
-            <div class="topbar-title" id="topbar-title">Dashboard</div>
-            <div class="topbar-crumb" id="topbar-crumb">JOOLRY · Order FMS</div>
-          </div>
+        <button class="icon-btn collapse-btn" onclick="App.toggleCollapse()" title="Collapse">«</button>
+        <button class="icon-btn menu-btn" onclick="App.toggleSidebar()" title="Menu">☰</button>
+        <div class="topbar-center">
+          <div class="topbar-title" id="topbar-title">Dashboard</div>
+          <div class="topbar-crumb" id="topbar-crumb">JOOLRY · Order FMS v3</div>
         </div>
         <div class="top-actions">
           <div class="top-search-wrap">
-            <svg class="search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-            <input id="global-search" type="search" placeholder="Search orders, clients…" onkeydown="if(event.key==='Enter')App.globalSearch()" />
+            <input id="global-search" type="search" placeholder="Search orders…"
+              onkeydown="if(event.key==='Enter')App.globalSearch()" />
           </div>
-          <button class="icon-btn" onclick="App.clearCache()" title="Clear Cache & Force Sync" id="btn-clear-cache">Clear Cache</button>
+          <button class="icon-btn" onclick="App.clearCache()" title="Clear Cache & Force Sync" id="btn-clear-cache"
+            style="font-size:13px;padding:0 10px;">Clear Cache</button>
           <span class="auto-badge" id="auto-badge">● Live</span>
-          <button class="icon-btn" onclick="App.toggleTheme()" title="Toggle theme">◐</button>
+          <button class="icon-btn" onclick="App.toggleTheme()" title="Theme">◐</button>
           <button class="icon-btn" onclick="App.refresh()" title="Refresh" id="btn-refresh">↻</button>
         </div>
       </header>
 
-      <!-- DASHBOARD VIEW -->
+      <!-- DASHBOARD -->
       <section id="view-dashboard" class="view">
-        <div class="view-header">
-          <div class="greeting" id="greeting"></div>
-          <div class="header-actions">
-            <button class="btn secondary small" onclick="App.refresh()">Refresh</button>
-          </div>
-        </div>
-
+        <div class="greeting" id="greeting"></div>
         <div class="stats-row" id="stats-row"></div>
-
         <div class="dash-grid">
           <div class="card">
             <div class="card-head">
               <h3>Orders by Stage</h3>
-              <span class="card-sub">Current distribution</span>
             </div>
             <div id="chart-stages" class="bar-chart"></div>
           </div>
           <div class="card">
             <div class="card-head">
               <h3>Delay Overview</h3>
-              <span class="card-sub">Office hours</span>
             </div>
             <div id="chart-delay" class="bar-chart"></div>
           </div>
           <div class="card">
             <div class="card-head">
               <h3>My Workload</h3>
-              <span class="card-sub">Assigned to you</span>
             </div>
             <div id="chart-mine" class="bar-chart"></div>
           </div>
           <div class="card">
             <div class="card-head">
-              <h3>Value by Stage</h3>
-              <span class="card-sub">₹ in thousands</span>
+              <h3>Value by Stage (₹k)</h3>
             </div>
             <div id="chart-value" class="bar-chart"></div>
           </div>
           <div class="card wide">
             <div class="card-head">
               <h3>Needs Attention</h3>
-              <span class="card-sub">Delayed or stuck</span>
             </div>
             <div id="attention-list" class="mini-list"></div>
           </div>
           <div class="card wide">
             <div class="card-head">
               <h3>Recent Open Orders</h3>
-              <span class="card-sub">Latest activity</span>
             </div>
             <div id="recent-list" class="mini-list"></div>
           </div>
@@ -216,23 +207,13 @@
 
       <!-- MY WORK -->
       <section id="view-mywork" class="view" style="display:none">
-        <div class="view-header">
-          <div>
-            <h1 class="view-title">Pending Works</h1>
-            <p class="view-hint">Aapka next pending step — sirf aapke allowed stages.</p>
-          </div>
-        </div>
+        <p class="view-hint">Aapka next pending step — sirf aapke allowed stages.</p>
         <div id="mywork-list" class="work-list"></div>
       </section>
 
-      <!-- KANBAN / BY STAGES -->
+      <!-- KANBAN -->
       <section id="view-kanban" class="view" style="display:none">
-        <div class="view-header">
-          <div>
-            <h1 class="view-title">By Stages</h1>
-            <p class="view-hint">Stages — sequential flow + decision branches.</p>
-          </div>
-        </div>
+        <p class="view-hint">Stages — sequential flow + decision branches.</p>
         <div class="kanban-toolbar">
           <input id="kanban-search" type="search" placeholder="Search order / client…" oninput="App.renderKanban()" />
           <select id="kanban-filter" onchange="App.renderKanban()">
@@ -241,58 +222,50 @@
             <option value="late">Late</option>
             <option value="all">All</option>
           </select>
-          <select id="kanban-city" onchange="App.renderKanban()"><option value="">All cities</option></select>
-          <select id="kanban-courier" onchange="App.renderKanban()"><option value="">All couriers</option></select>
+          <select id="kanban-city" onchange="App.renderKanban()">
+            <option value="">All cities</option>
+          </select>
+          <select id="kanban-courier" onchange="App.renderKanban()">
+            <option value="">All couriers</option>
+          </select>
         </div>
         <div id="kanban-board" class="kanban-board"></div>
       </section>
 
-      <!-- DUE TODAY -->
+      <!-- DUE -->
       <section id="view-due" class="view" style="display:none">
-        <div class="view-header">
-          <div>
-            <h1 class="view-title">Due Today</h1>
-            <p class="view-hint">Orders with next action due today (or overdue).</p>
-          </div>
-        </div>
+        <p class="view-hint">Orders with next action due today (or overdue).</p>
         <div id="due-list" class="work-list"></div>
       </section>
 
-      <!-- LATE ORDERS -->
+      <!-- LATE -->
       <section id="view-late" class="view" style="display:none">
-        <div class="view-header">
-          <div>
-            <h1 class="view-title">Late Orders</h1>
-            <p class="view-hint">Positive office-hour delay.</p>
-          </div>
-        </div>
+        <p class="view-hint">Positive office-hour delay.</p>
         <div id="late-list" class="work-list"></div>
       </section>
 
-      <!-- REFUNDS -->
+      <!-- ALL ORDERS (FMS TABLE) -->
+
       <section id="view-refund" class="view" style="display:none">
-        <div class="view-header">
+        <div class="view-head">
           <div>
             <h1 class="view-title">Refunds</h1>
             <p class="view-sub">Orders in refund process or already refunded</p>
           </div>
-          <div class="view-tools">
-            <input type="search" placeholder="Search refunds…" id="refund-search" oninput="App.renderRefunds && App.renderRefunds()" />
+          <div class="view-tools" style="margin-bottom:12px;display:flex;gap:8px;">
+            <input type="search" placeholder="Search…" oninput="App.renderDue()" id="due-search" />
+            <select id="due-city" onchange="App.renderDue()">
+              <option value="">All cities</option>
+            </select>
           </div>
         </div>
         <div id="refund-list" class="card-list"></div>
       </section>
 
-      <!-- ALL ORDERS (FMS) -->
       <section id="view-fms" class="view" style="display:none">
-        <div class="view-header">
-          <div>
-            <h1 class="view-title">All Orders</h1>
-            <p class="view-sub">Complete order list with filters</p>
-          </div>
-        </div>
         <div class="fms-toolbar">
-          <input id="fms-search" type="search" placeholder="Search order / client / city…" oninput="App.renderFmsSheet()" />
+          <input id="fms-search" type="search" placeholder="Search order / client / city…"
+            oninput="App.renderFmsSheet()" />
           <select id="fms-filter" onchange="App.renderFmsSheet()">
             <option value="open">Open</option>
             <option value="late">Late</option>
@@ -314,237 +287,116 @@
             <option value="TRACKING_UPDATE">Tracking Update</option>
             <option value="REFUND_PROCESS">Refund Process</option>
           </select>
-          <select id="fms-city" onchange="App.renderFmsSheet()"><option value="">All cities</option></select>
+          <select id="fms-city" onchange="App.renderFmsSheet()">
+            <option value="">All cities</option>
+          </select>
+          <select id="fms-courier" onchange="App.renderFmsSheet()">
+            <option value="">All couriers</option>
+          </select>
+          <select id="fms-payment" onchange="App.renderFmsSheet()">
+            <option value="">All payments</option>
+            <option value="Prepaid">Prepaid</option>
+            <option value="COD">COD</option>
+          </select>
         </div>
-        <div id="fms-table-wrap" class="table-wrap"></div>
+        <div class="fms-summary" id="fms-summary"></div>
+        <div class="fms-wrap">
+          <table class="fms-table">
+            <thead>
+              <tr>
+                <th class="sticky-col">Order</th>
+                <th>Client</th>
+                <th>Value</th>
+                <th>City</th>
+                <th>Stage</th>
+                <th>Stock</th>
+                <th>Vendor</th>
+                <th>Client Dec.</th>
+                <th>Status</th>
+                <th>Delay</th>
+              </tr>
+            </thead>
+            <tbody id="fms-body"></tbody>
+          </table>
+        </div>
       </section>
     </main>
-
-    <!-- ORDER DETAIL PANEL -->
-    <div id="detail-overlay" class="detail-overlay" onclick="App.closeDetail()"></div>
-    <aside id="detail-panel" class="detail-panel">
-      <div class="detail-header">
-        <button class="detail-close" onclick="App.closeDetail()">← Close</button>
-        <div class="detail-title" id="detail-title">Order</div>
-      </div>
-      <div id="detail-content" class="detail-body"></div>
-    </aside>
   </div>
 
+  <!-- DETAIL DRAWER -->
+  <div id="detail-overlay" class="overlay" onclick="App.closeDetail()"></div>
+  <aside id="detail-panel" class="drawer">
+    <div class="drawer-head">
+      <button class="btn-link" onclick="App.closeDetail()">← Close</button>
+      <h2 id="d-title">Order</h2>
+    </div>
+    <div class="drawer-body">
+      <div class="info-grid" id="d-info"></div>
+
+      <div id="d-admin-edit" style="display:none">
+        <h3>Admin edit</h3>
+        <div class="form-grid">
+          <input id="e-client" placeholder="Client name" />
+          <input id="e-phone" placeholder="Phone" />
+          <input id="e-city" placeholder="City" />
+          <input id="e-value" placeholder="Order value" type="number" />
+          <input id="e-notes" placeholder="Notes" />
+          <select id="e-status">
+            <option value="">— Status —</option>
+            <option value="Open">Open</option>
+            <option value="Completed">Completed</option>
+            <option value="Refunded">Refunded</option>
+            <option value="Delayed">Delayed</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+          <button class="btn primary" onclick="App.saveOrderEdit()">Save</button>
+        </div>
+      </div>
+
+      <h3>Order Items</h3>
+      <div id="d-items" class="items-box"></div>
+
+      <!-- YAHAN PASTE KARO -->
+      <div class="detail-section">
+        <h4>ORDER JOURNEY</h4>
+        <div id="order-journey"></div>
+      </div>
+
+      <h3>Actions</h3>
+      <div id="d-boxes" class="action-area">
+        <!-- Decision buttons rendered by app.js -->
+      </div>
+
+      <h3>Courier / Tracking</h3>
+      <div class="form-grid">
+        <select id="d-courier" onchange="App.onCourierChange()">
+          <option value="">— Select Courier —</option>
+          <option value="Shree Maruti">Shree Maruti</option>
+          <option value="Blue Dart Express">Blue Dart Express</option>
+          <option value="Delhivery">Delhivery</option>
+          <option value="Other">Other</option>
+        </select>
+        <input id="d-awb" placeholder="AWB / Tracking" />
+        <select id="d-auto">
+          <option value="No">Auto-Update: No</option>
+          <option value="Yes">Auto-Update: Yes</option>
+        </select>
+        <button id="btn-save-courier" class="btn primary" onclick="App.saveCourier()">Save courier</button>
+      </div>
+
+      <h3>History</h3>
+      <div id="d-timeline" class="timeline">
+        <!-- Events rendered by app.js -->
+      </div>
+    </div>
+  </aside>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="appconfig.js"></script>
   <script src="core.js"></script>
   <script src="app.js"></script>
+  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });</script>
 </body>
+
 </html>
-
-<!-- 
-  ═══════════════════════════════════════════════════════════════════════════
-  ADDITIONAL STRUCTURAL ELEMENTS FOR FULL DASHBOARD EXPERIENCE
-  These sections provide richer layout options for CSS design system
-  ═══════════════════════════════════════════════════════════════════════════
--->
-
-<!-- Quick Stats Templates (used by JS dynamically) -->
-<template id="stat-card-template">
-  <div class="stat-card">
-    <div class="stat-label"></div>
-    <div class="stat-value"></div>
-    <div class="stat-change"></div>
-  </div>
-</template>
-
-<!-- Order Card Template -->
-<template id="order-card-template">
-  <div class="order-card" data-order-id="">
-    <div class="order-card-header">
-      <div class="order-id"></div>
-      <div class="order-status"></div>
-    </div>
-    <div class="order-client"></div>
-    <div class="order-meta">
-      <span class="order-value"></span>
-      <span class="order-city"></span>
-    </div>
-    <div class="order-stage"></div>
-  </div>
-</template>
-
-<!-- Stage Column Template for Kanban -->
-<template id="kanban-column-template">
-  <div class="kanban-column">
-    <div class="kanban-column-head">
-      <h4 class="stage-name"></h4>
-      <span class="stage-count"></span>
-    </div>
-    <div class="kanban-column-body"></div>
-  </div>
-</template>
-
-<!-- Empty State -->
-<template id="empty-state-template">
-  <div class="empty-state">
-    <div class="empty-icon">📦</div>
-    <div class="empty-title">No orders found</div>
-    <div class="empty-sub">Try adjusting your filters</div>
-  </div>
-</template>
-
-<!-- Loading Skeleton -->
-<template id="skeleton-template">
-  <div class="skeleton-card">
-    <div class="skeleton-line w-60"></div>
-    <div class="skeleton-line w-40"></div>
-    <div class="skeleton-line w-80"></div>
-  </div>
-</template>
-
-<!-- 
-  Design Notes for CSS:
-  - Use cream / soft beige backgrounds (#F8F5F0, #F3EDE4)
-  - Accent: soft gold / coral for jewelry brand feel
-  - Cards: subtle shadow, rounded corners (12-16px)
-  - Sidebar: clean, light, with good spacing
-  - Mobile: bottom navigation or collapsible sidebar
-  - Typography: Cormorant for headings, Inter for body
--->
-
-<!-- Extra utility sections for future views -->
-<div id="utility-sections" style="display:none">
-  <section id="view-insights" class="view">
-    <div class="view-header">
-      <h1 class="view-title">Insights</h1>
-      <p class="view-sub">Performance metrics and trends</p>
-    </div>
-    <div class="insights-grid">
-      <div class="card">Average Processing Time</div>
-      <div class="card">Stage Bottlenecks</div>
-      <div class="card">Team Performance</div>
-    </div>
-  </section>
-
-  <section id="view-courier" class="view">
-    <div class="view-header">
-      <h1 class="view-title">Courier Board</h1>
-      <p class="view-sub">Tracking and dispatch overview</p>
-    </div>
-    <div id="courier-board"></div>
-  </section>
-
-  <section id="view-reports" class="view">
-    <div class="view-header">
-      <h1 class="view-title">Reports</h1>
-    </div>
-    <div class="reports-grid">
-      <div class="card">Daily Summary</div>
-      <div class="card">Delay Report</div>
-      <div class="card">Refund Summary</div>
-    </div>
-  </section>
-</div>
-
-<!-- Modal Structure (for future use) -->
-<div id="modal-overlay" class="modal-overlay" style="display:none" onclick="App.closeModal && App.closeModal()">
-  <div class="modal" onclick="event.stopPropagation()">
-    <div class="modal-header">
-      <h3 id="modal-title">Title</h3>
-      <button class="modal-close" onclick="App.closeModal && App.closeModal()">×</button>
-    </div>
-    <div class="modal-body" id="modal-body"></div>
-    <div class="modal-footer" id="modal-footer"></div>
-  </div>
-</div>
-
-<!-- Toast Container -->
-<div id="toast-container" class="toast-container"></div>
-
-<!-- 
-  End of extended structure.
-  All critical IDs from original are preserved.
-  Additional templates and sections added for richer design system.
--->
-
-<!--
-═══════════════════════════════════════════════════════════════════════════════
-JOOLRY ORDER FMS — DESIGN SYSTEM NOTES
-═══════════════════════════════════════════════════════════════════════════════
-
-Color Palette (Jewelry Brand Inspired):
-- Background:     #F8F5F0 (soft cream)
-- Card:           #FFFFFF
-- Sidebar:        #F3EDE4
-- Text Primary:   #2C2416
-- Text Secondary: #6B5E4E
-- Accent Gold:    #C4A484
-- Accent Coral:   #E8A598
-- Success:        #4A7C59
-- Warning:        #D4A017
-- Danger:         #C44536
-- Border:         #E8E0D5
-
-Typography:
-- Headings: Cormorant Garamond
-- Body/UI:  Inter
-
-Spacing Scale: 4, 8, 12, 16, 20, 24, 32, 40, 48
-
-Border Radius: 8px (small), 12px (medium), 16px (large), 24px (cards)
-
-Shadows:
-- sm: 0 1px 2px rgba(44,36,22,0.04)
-- md: 0 4px 12px rgba(44,36,22,0.06)
-- lg: 0 8px 24px rgba(44,36,22,0.08)
-
-Mobile First Approach:
-- Sidebar collapses to overlay on < 1024px
-- Cards stack vertically
-- Touch targets minimum 44px
-- Bottom safe area respected
-
-Desktop Dashboard:
-- Fixed sidebar 260px
-- Main content with max-width
-- Grid layouts for stats and charts
-- Sticky topbar
-
-═══════════════════════════════════════════════════════════════════════════════
--->
-
-<!-- Additional UI Components for Full Experience -->
-
-<div class="component-library" style="display:none">
-  <!-- Status Badges -->
-  <span class="badge badge-open">Open</span>
-  <span class="badge badge-completed">Completed</span>
-  <span class="badge badge-delayed">Delayed</span>
-  <span class="badge badge-refunded">Refunded</span>
-  <span class="badge badge-late">Late</span>
-
-  <!-- Priority Indicators -->
-  <span class="priority priority-high">High</span>
-  <span class="priority priority-normal">Normal</span>
-  <span class="priority priority-low">Low</span>
-
-  <!-- Stage Pills -->
-  <span class="stage-pill stage-stock">Stock Check</span>
-  <span class="stage-pill stage-vendor">Vendor</span>
-  <span class="stage-pill stage-client">Client Decision</span>
-  <span class="stage-pill stage-packing">Packing</span>
-  <span class="stage-pill stage-dispatch">Dispatch</span>
-</div>
-
-<!-- Filter Chips Container -->
-<div id="active-filters" class="filter-chips" style="display:none"></div>
-
-<!-- Bulk Actions Bar (for future) -->
-<div id="bulk-actions" class="bulk-bar" style="display:none">
-  <span class="bulk-count">0 selected</span>
-  <button class="btn secondary small">Assign</button>
-  <button class="btn secondary small">Export</button>
-  <button class="btn secondary small">Clear</button>
-</div>
-
-<!-- Keyboard Shortcuts Hint -->
-<div class="shortcuts-hint" style="display:none">
-  <kbd>/</kbd> Search · <kbd>R</kbd> Refresh · <kbd>Esc</kbd> Close
-</div>
-
-<!-- End of expanded structure -->
