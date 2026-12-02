@@ -102,8 +102,8 @@
     return list;
   }
 
-  async function boot() { if (!getToken()) { showLogin(); return; } state.user = getUser(); showApp(); await refresh(); }
-  function showLogin() { $('#login-screen').style.display = 'flex'; $('#app-screen').style.display = 'none'; }
+  async function boot() { if (!getToken()) { hideLoadingOverlay(); showLogin(); return; } state.user = getUser(); showApp(); await refresh(); }
+  function showLogin() { hideLoadingOverlay(); $('#login-screen').style.display = 'flex'; $('#app-screen').style.display = 'none'; }
 
   function showApp() {
     $('#login-screen').style.display = 'none';
