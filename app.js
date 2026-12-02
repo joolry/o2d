@@ -112,12 +112,10 @@ function showApp() {
   $('#login-screen').style.display = 'none';
   $('#app-screen').style.display = 'flex';
   if (state.user) {
-    // Fallback: old snapshot uses allowedBoxes
     if (!state.user.allowedStages && state.user.allowedBoxes) {
       state.user.allowedStages = state.user.allowedBoxes;
     }
     state.allowedStages = state.user.allowedStages || [];
-
     const name = state.user.name || state.user.username || '—';
     const stages = isAdmin() ? 'all' : (state.allowedStages || []).join(', ') || 'none';
     if ($('#user-name')) $('#user-name').textContent = name;
@@ -636,42 +634,99 @@ function showApp() {
 
   /* ── Detail Drawer ───────────────────────────────────────────────────── */
 
-  async function openDetail(orderId) {
-    setLoading(true);
-    try {
-      const res = await rpc('getOrderDetail', [orderId], 45000);
-      if (!res || !res.success) {
-        toast((res && res.error) || 'Could not load order', 'error');
-        return;
-      }
-      state.selected = res.order;
-      renderDetail(res.order);
-      $('#detail-overlay').style.display = 'block';
-      $('#detail-panel').classList.add('open');
-    } finally {
-      setLoading(false);
-    }
-    // Priority / Expected Date / Internal Notes (admin/ops)
-if (isAdmin() || !isViewer()) {
-  html += '<h3>Priority & Notes</h3>';
-  html += '<div class="form-grid">';
-  html += '<select id="d-priority">';
-  html += '<option value="">— Priority —</option>';
-  html += '<option value="Normal"' + (o.priority === 'Normal' ? ' selected' : '') + '>Normal</option>';
-  html += '<option value="High"' + (o.priority === 'High' ? ' selected' : '') + '>High</option>';
-  html += '<option value="Urgent"' + (o.priority === 'Urgent' ? ' selected' : '') + '>Urgent</option>';
-  html += '</select>';
-  html += '<input id="d-expected" type="date" value="' + (o.expectedDispatchDate || '').slice(0, 10) + '" placeholder="Expected dispatch" />';
-  html += '<input id="d-internal" placeholder="Internal notes" value="' + (o.internalNotes || '') + '" />';
-  html += '<button class="btn primary" onclick="App.savePriority()">Save</button>';
-  html += '</div>';
-  // Existing info items ke baad
-html += '<div class="info-item"><label>Next Action Due</label><div' + (isOverdue(o) ? ' class="late"' : '') + '>' + (o.nextActionDue || '—') + '</div></div>';
-}
+async function openDetail(orderId) {
+  state.selected = orderId;
+  const overlay = $('#detail-overlay');
+  const panel = $('#detail-panel');
+  if (overlay) overlay.style.display = 'block';
+  if (panel) panel.classList.add('open');
+
+  const title = $('#d-title');
+  if (title) title.textContent = orderId;
+
+  const res = await rpc('getOrderDetail', [orderId]);
+  if (!res || !res.success) {
+    toast((res && res.error) || 'Failed to load', 'error');
+    return;
+  }
+  const o = res.order || {};
+
+  // Info grid
+  const info = $('#d-info');
+  if (info) {
+    const overdue = isOverdue(o);
+    info.innerHTML =
+      '<div class="info-item"><label>Client</label><div>' + esc(o.clientName || '—') + '</div></div>' +
+      '<div class="info-item"><label>Phone</label><div>' + esc(o.phone || '—') + '</div></div>' +
+      '<div class="info-item"><label>City</label><div>' + esc(o.city || '—') + '</div></div>' +
+      '<div class="info-item"><label>Value</label><div>' + (o.orderValue ? '₹' + Number(o.orderValue).toLocaleString('en-IN') : '—') + '</div></div>' +
+      '<div class="info-item"><label>Stage</label><div>' + esc(o.currentStage || '—') + '</div></div>' +
+      '<div class="info-item"><label>Status</label><div>' + esc(o.overallStatus || '—') + '</div></div>' +
+      '<div class="info-item"><label>Next Action Due</label><div' + (overdue ? ' class="late"' : '') + '>' + (o.nextActionDue || '—') + '</div></div>' +
+      '<div class="info-item"><label>Delay</label><div' + (delayVal(o) > 0 ? ' class="late"' : '') + '>' + (delayVal(o) > 0 ? delayVal(o) + 'h' : '—') + '</div></div>' +
+      '<div class="info-item wide"><label>Address</label><div>' + esc(o.address || '—') + '</div></div>';
   }
 
+  // Priority section
+  const priSec = $('#d-priority-section');
+  if (priSec) {
+    priSec.style.display = (isAdmin() || !isViewer()) ? 'block' : 'none';
+    const pri = $('#d-priority');
+    if (pri) pri.value = o.priority || '';
+    const exp = $('#d-expected');
+    if (exp) exp.value = (o.expectedDispatchDate || '').slice(0, 10);
+    const intn = $('#d-internal');
+    if (intn) intn.value = o.internalNotes || '';
+  }
+
+  // Admin edit
+  const adminEdit = $('#d-admin-edit');
+  if (adminEdit) adminEdit.style.display = isAdmin() ? 'block' : 'none';
+
+  // Items
+  const itemsBox = $('#d-items');
+  if (itemsBox) {
+    const items = o.items || [];
+    if (!items.length) {
+      itemsBox.innerHTML = '<div class="empty-hint small">No items</div>';
+    } else {
+      itemsBox.innerHTML = items.map(it =>
+        '<div class="item-row"><span>' + esc(it.productName || it.sku || '—') + '</span><span>×' + (it.qty || 1) + '</span></div>'
+      ).join('');
+    }
+  }
+
+  // Actions
+  const actions = $('#d-boxes');
+  if (actions) actions.innerHTML = renderActions(o);
+
+  // Timeline
+  const timeline = $('#d-timeline');
+  if (timeline) {
+    const events = o.events || [];
+    if (!events.length) {
+      timeline.innerHTML = '<div class="empty-hint small">No history</div>';
+    } else {
+      timeline.innerHTML = events.map(ev =>
+        '<div class="tl-item"><div class="tl-time">' + shortDate(ev.eventTimestamp) + '</div>' +
+        '<div class="tl-body"><strong>' + esc(ev.toStage || ev.eventType) + '</strong>' +
+        (ev.decisionOrOutcome ? '<span class="tl-decision">' + esc(ev.decisionOrOutcome) + '</span>' : '') +
+        '<div class="tl-meta">' + esc(ev.doneBy || '') + (ev.notes ? ' · ' + esc(ev.notes) : '') + '</div></div></div>'
+      ).join('');
+    }
+  }
+
+  // Courier
+  const courier = $('#d-courier');
+  if (courier) courier.value = o.courier || '';
+  const awb = $('#d-awb');
+  if (awb) awb.value = o.awb || '';
+  const auto = $('#d-auto');
+  if (auto) auto.value = o.courierAutoUpdate || 'No';
+}
+
 async function savePriority() {
-  const orderId = state.detailId;
+  const orderId = state.selected;
   if (!orderId) return;
   const priority = $('#d-priority').value;
   const expected = $('#d-expected').value;
@@ -681,11 +736,11 @@ async function savePriority() {
     expectedDispatchDate: expected,
     internalNotes: notes
   }]);
-  if (res.success) {
+  if (res && res.success) {
     toast('Saved');
     refresh();
   } else {
-    toast(res.error || 'Failed', 'error');
+    toast((res && res.error) || 'Failed', 'error');
   }
 }
 
@@ -1026,19 +1081,19 @@ function isOverdue(order) {
 
 function renderFmsRow(o) {
   const overdue = isOverdue(o);
-  const delay = Number(o.delayOfficeHrs) || 0;
+  const delay = delayVal(o);
   return '<tr onclick="App.openDetail(\'' + o.orderId + '\')" class="' + (overdue || delay > 0 ? 'row-late' : '') + '">' +
-    '<td class="sticky-col">' + (o.shopifyNo || o.orderId) + '</td>' +
-    '<td>' + (o.clientName || '—') + '</td>' +
+    '<td class="sticky-col">' + esc(o.shopifyNo || o.orderId) + '</td>' +
+    '<td>' + esc(o.clientName || '—') + '</td>' +
     '<td>' + (o.orderValue ? '₹' + Number(o.orderValue).toLocaleString('en-IN') : '—') + '</td>' +
-    '<td>' + (o.city || '—') + '</td>' +
-    '<td><span class="stage-pill">' + (o.currentStage || '—') + '</span></td>' +
-    '<td>' + (o.stockStatus || '—') + '</td>' +
-    '<td>' + (o.vendorStatus || '—') + '</td>' +
-    '<td>' + (o.clientDecision || '—') + '</td>' +
-    '<td>' + (o.overallStatus || '—') + '</td>' +
+    '<td>' + esc(o.city || '—') + '</td>' +
+    '<td><span class="stage-pill">' + esc(o.currentStage || '—') + '</span></td>' +
+    '<td>' + esc(o.stockStatus || '—') + '</td>' +
+    '<td>' + esc(o.vendorStatus || '—') + '</td>' +
+    '<td>' + esc(o.clientDecision || '—') + '</td>' +
+    '<td>' + esc(o.overallStatus || '—') + '</td>' +
     '<td class="' + (delay > 0 ? 'late' : '') + '">' + (delay > 0 ? delay + 'h' : '—') + '</td>' +
-    '<td class="' + (overdue ? 'late' : '') + '">' + (o.nextActionDue ? String(o.nextActionDue).slice(0, 16) : '—') + '</td>' +
+    '<td class="' + (overdue ? 'late' : '') + '">' + (o.nextActionDue ? shortDate(o.nextActionDue) : '—') + '</td>' +
     '</tr>';
 }
 
