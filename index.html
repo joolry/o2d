@@ -354,6 +354,21 @@
         </div>
       </div>
 
+      <div id="d-priority-section" style="display:none">
+  <h3>Priority & Notes</h3>
+  <div class="form-grid">
+    <select id="d-priority">
+      <option value="">— Priority —</option>
+      <option value="Normal">Normal</option>
+      <option value="High">High</option>
+      <option value="Urgent">Urgent</option>
+    </select>
+    <input id="d-expected" type="date" />
+    <input id="d-internal" placeholder="Internal notes" />
+    <button class="btn primary" onclick="App.savePriority()">Save</button>
+  </div>
+</div>
+
       <h3>Order Items</h3>
       <div id="d-items" class="items-box"></div>
 
