@@ -1,4 +1,4 @@
-// JOOLRY Order FMS v3.5 — All fixes
+// JOOLRY Order FMS v3.6 — Decision Flow matching diagram
 (function () {
   'use strict';
   const C = window.Core;
@@ -11,9 +11,54 @@
 
   const VIEW_TITLES = { dashboard: 'Dashboard', mywork: 'Pending Works', kanban: 'By Stages', due: 'Due Today', late: 'Late Orders', fms: 'All Orders', refund: 'Refunds' };
   const STAGE_LABELS = { NEW: 'New', STOCK_CHECK: 'Stock Check', VENDOR_CONTACT: 'Vendor Contact', VENDOR_ARRANGE: 'Vendor Arrange', VENDOR_FOLLOWUP: 'Vendor Follow-up', CLIENT_DECISION: 'Client Decision', READY_PACKING: 'Ready for Packing', PACKING: 'Packing', DISPATCH: 'Dispatch', TRACKING_UPDATE: 'Tracking Update', DISPATCHED: 'Dispatched', REFUND_PROCESS: 'Refund Process', REFUNDED: 'Refunded', DELAYED: 'Delayed', CANCELLED: 'Cancelled' };
+
+  // Decision-based flow matching the diagram
+  const DECISION_FLOW = {
+    STOCK_CHECK: [
+      { to: 'READY_PACKING', label: 'Available → Ready Packing', decision: 'Available', class: 'primary' },
+      { to: 'VENDOR_CONTACT', label: 'Not Available → Vendor', decision: 'Not Available', class: 'warn' }
+    ],
+    VENDOR_CONTACT: [
+      { to: 'VENDOR_ARRANGE', label: 'Within 1 Week → Arrange', decision: 'Within_1_Week', class: 'primary' },
+      { to: 'DELAYED', label: 'More than 1 Week → Delayed', decision: 'More_Than_1_Week', class: 'warn' },
+      { to: 'CLIENT_DECISION', label: 'Unavailable → Contact Client', decision: 'Unavailable', class: 'danger' }
+    ],
+    VENDOR_ARRANGE: [
+      { to: 'READY_PACKING', label: 'Arranged → Ready Packing', decision: 'Arranged', class: 'primary' },
+      { to: 'VENDOR_FOLLOWUP', label: 'Pending → Follow-up', decision: 'Pending', class: 'warn' }
+    ],
+    VENDOR_FOLLOWUP: [
+      { to: 'READY_PACKING', label: 'Received → Ready Packing', decision: 'Received', class: 'primary' },
+      { to: 'VENDOR_FOLLOWUP', label: 'Not Yet → Continue', decision: 'Not_Received', class: 'warn' }
+    ],
+    CLIENT_DECISION: [
+      { to: 'READY_PACKING', label: 'Similar Product', decision: 'Similar_Product', class: 'primary' },
+      { to: 'REFUND_PROCESS', label: 'Refund', decision: 'Refund', class: 'danger' },
+      { to: 'VENDOR_FOLLOWUP', label: 'Wait', decision: 'Wait', class: '' }
+    ],
+    DELAYED: [
+      { to: 'CLIENT_DECISION', label: 'Contact Client', decision: 'Contact_Client', class: 'primary' },
+      { to: 'VENDOR_FOLLOWUP', label: 'Follow-up Vendor', decision: 'Follow_Vendor', class: '' }
+    ],
+    READY_PACKING: [
+      { to: 'PACKING', label: 'Start Packing', decision: '', class: 'primary' }
+    ],
+    PACKING: [
+      { to: 'DISPATCH', label: 'Packed → Dispatch', decision: '', class: 'primary' }
+    ],
+    DISPATCH: [
+      { to: 'TRACKING_UPDATE', label: 'Dispatched → Update Tracking', decision: '', class: 'primary' }
+    ],
+    TRACKING_UPDATE: [
+      { to: 'DISPATCHED', label: 'Tracking Updated → Complete', decision: '', class: 'ok' }
+    ],
+    REFUND_PROCESS: [
+      { to: 'REFUNDED', label: 'Refund Completed', decision: 'Refunded', class: 'ok' }
+    ]
+  };
+
   const KANBAN_STAGES = ['STOCK_CHECK', 'VENDOR_CONTACT', 'VENDOR_ARRANGE', 'VENDOR_FOLLOWUP', 'CLIENT_DECISION', 'READY_PACKING', 'PACKING', 'DISPATCH', 'TRACKING_UPDATE', 'REFUND_PROCESS'];
-  const STAGE_FLOW = { STOCK_CHECK: ['READY_PACKING', 'VENDOR_CONTACT'], VENDOR_CONTACT: ['VENDOR_ARRANGE', 'CLIENT_DECISION', 'DELAYED'], VENDOR_ARRANGE: ['READY_PACKING', 'VENDOR_FOLLOWUP'], VENDOR_FOLLOWUP: ['READY_PACKING', 'CLIENT_DECISION'], CLIENT_DECISION: ['READY_PACKING', 'REFUND_PROCESS', 'VENDOR_FOLLOWUP'], READY_PACKING: ['PACKING'], PACKING: ['DISPATCH'], DISPATCH: ['TRACKING_UPDATE'], TRACKING_UPDATE: ['DISPATCHED'], REFUND_PROCESS: ['REFUNDED'] };
-  const DEFAULT_STAGES = KANBAN_STAGES.map((code, i) => ({ stageCode: code, stageName: STAGE_LABELS[code] || code, sortOrder: i + 1, possibleNextStages: (STAGE_FLOW[code] || []).join(','), defaultOwner: '', tatOfficeHours: 9 }));
+  const DEFAULT_STAGES = KANBAN_STAGES.map((code, i) => ({ stageCode: code, stageName: STAGE_LABELS[code] || code, sortOrder: i + 1, tatOfficeHours: 9 }));
 
   function role() { return String(state.user && state.user.role || '').toLowerCase(); }
   function isAdmin() { return role() === 'admin'; }
@@ -144,8 +189,11 @@
     const stages = getStages().filter(s => KANBAN_STAGES.indexOf(s.stageCode) !== -1);
     board.innerHTML = stages.map(stage => {
       const colOrders = list.filter(o => String(o.currentStage || 'STOCK_CHECK').toUpperCase() === stage.stageCode);
-      const nextStage = (STAGE_FLOW[stage.stageCode] || [])[0];
-      return `<div class="kanban-col"><div class="kanban-col-head">${esc(stage.stageName || stage.stageCode)} <span class="count">${colOrders.length}</span></div><div class="kanban-cards">${colOrders.length ? colOrders.slice(0, 20).map(o => `<div class="kanban-card ${delayVal(o) > 0 ? 'late' : ''}"><div onclick="App.openDetail('${esc(o.orderId)}')"><div class="kc-id">${esc(o.orderId)}</div><div class="kc-name">${esc(o.clientName || '—')}</div><div class="kc-meta">${money(o.orderValue)} · ${esc(o.city || '')}</div>${delayVal(o) > 0 ? `<div class="kc-late">+${delayVal(o).toFixed(0)}h</div>` : ''}</div>${nextStage ? `<button class="kc-move" onclick="event.stopPropagation();App.doStage('${esc(o.orderId)}','${nextStage}')">→ ${esc(stageLabel(nextStage))}</button>` : ''}</div>`).join('') : '<div class="empty-hint small">Empty</div>'}</div></div>`;
+      const decisions = DECISION_FLOW[stage.stageCode] || [];
+      return `<div class="kanban-col"><div class="kanban-col-head">${esc(stage.stageName || stage.stageCode)} <span class="count">${colOrders.length}</span></div><div class="kanban-cards">${colOrders.length ? colOrders.slice(0, 20).map(o => {
+        const btns = decisions.slice(0, 2).map(d => `<button class="kc-move ${d.class}" onclick="event.stopPropagation();App.doStage('${esc(o.orderId)}','${d.to}','${d.decision}')">${esc(d.label.split('→')[0].trim())}</button>`).join('');
+        return `<div class="kanban-card ${delayVal(o) > 0 ? 'late' : ''}"><div onclick="App.openDetail('${esc(o.orderId)}')"><div class="kc-id">${esc(o.orderId)}</div><div class="kc-name">${esc(o.clientName || '—')}</div><div class="kc-meta">${money(o.orderValue)} · ${esc(o.city || '')}</div>${delayVal(o) > 0 ? `<div class="kc-late">+${delayVal(o).toFixed(0)}h</div>` : ''}</div>${btns}</div>`;
+      }).join('') : '<div class="empty-hint small">Empty</div>'}</div></div>`;
     }).join('');
     const cities = [...new Set((state.orders || []).map(o => o.city).filter(Boolean))].sort(), couriers = [...new Set((state.orders || []).map(o => o.courier).filter(Boolean))].sort();
     const citySel = $('#kanban-city'); if (citySel && citySel.options.length <= 1) cities.forEach(c => { const opt = document.createElement('option'); opt.value = c; opt.textContent = c; citySel.appendChild(opt); });
@@ -183,8 +231,8 @@
     const priSec = $('#d-priority-section'); if (priSec) { priSec.style.display = (isAdmin() || !isViewer()) ? 'block' : 'none'; const pri = $('#d-priority'); if (pri) pri.value = o.priority || ''; const exp = $('#d-expected'); if (exp) exp.value = (o.expectedDispatchDate || '').slice(0, 10); const intn = $('#d-internal'); if (intn) intn.value = o.internalNotes || ''; }
     const adminEdit = $('#d-admin-edit'); if (adminEdit) { adminEdit.style.display = isAdmin() ? 'block' : 'none'; if (isAdmin()) { if ($('#e-client')) $('#e-client').value = o.clientName || ''; if ($('#e-phone')) $('#e-phone').value = o.phone || ''; if ($('#e-city')) $('#e-city').value = o.city || ''; if ($('#e-value')) $('#e-value').value = o.orderValue || ''; if ($('#e-notes')) $('#e-notes').value = o.notes || ''; if ($('#e-status')) $('#e-status').value = o.overallStatus || ''; } }
     const itemsBox = $('#d-items'); if (itemsBox) { const items = o.items || []; itemsBox.innerHTML = items.length ? items.map(it => `<div class="item-row"><span>${esc(it.productName || it.sku || '—')}</span><span>×${it.qty || 1}</span><span>${money(it.value)}</span></div>`).join('') : '<div class="empty-hint small">No items</div>'; }
-    renderOrderJourney(o);
     const actions = $('#d-boxes'); if (actions) actions.innerHTML = renderActions(o);
+    renderOrderJourney(o);
     const timeline = $('#d-timeline'); if (timeline) { const events = o.events || []; timeline.innerHTML = events.length ? events.map(ev => `<div class="tl-item"><div class="tl-time">${shortDate(ev.eventTimestamp)}</div><div class="tl-body"><strong>${esc(ev.fromStage || '—')} → ${esc(ev.toStage || '—')}</strong>${ev.decisionOrOutcome ? `<span class="tl-decision">${esc(ev.decisionOrOutcome)}</span>` : ''}<div class="tl-meta">${esc(ev.doneBy || '')}${ev.notes ? ' · ' + esc(ev.notes) : ''}</div></div></div>`).join('') : '<div class="empty-hint small">No history</div>'; }
     if ($('#d-courier')) $('#d-courier').value = o.courier || ''; if ($('#d-awb')) $('#d-awb').value = o.awb || ''; if ($('#d-auto')) $('#d-auto').value = o.courierAutoUpdate || 'No';
   }
@@ -192,11 +240,14 @@
   function closeDetail() { const overlay = $('#detail-overlay'), panel = $('#detail-panel'); if (overlay) overlay.style.display = 'none'; if (panel) panel.classList.remove('open'); state.selected = null; }
 
   function renderActions(order) {
-    const stage = String(order.currentStage || 'STOCK_CHECK').toUpperCase(), nextStages = STAGE_FLOW[stage] || [];
+    const stage = String(order.currentStage || 'STOCK_CHECK').toUpperCase();
+    const decisions = DECISION_FLOW[stage] || [];
     let html = `<div class="action-current">Current: <strong>${esc(stageLabel(stage))}</strong></div>`;
-    if (stage === 'STOCK_CHECK') html += `<div class="action-buttons"><button class="btn primary" onclick="App.doStage(null,'READY_PACKING','Available')">Available → Ready Packing</button><button class="btn warn" onclick="App.doStage(null,'VENDOR_CONTACT','Not Available')">Not Available → Vendor</button></div>`;
-    else if (stage === 'CLIENT_DECISION') html += `<div class="action-buttons"><button class="btn primary" onclick="App.doStage(null,'READY_PACKING','Similar_Product')">Similar Product</button><button class="btn danger" onclick="App.doStage(null,'REFUND_PROCESS','Refund')">Refund</button><button class="btn" onclick="App.doStage(null,'VENDOR_FOLLOWUP','Wait')">Wait</button></div>`;
-    else if (nextStages.length && !isTerminal(stage)) html += '<div class="action-buttons">' + nextStages.map(ns => `<button class="btn primary" onclick="App.doStage(null,'${ns}')">${esc(stageLabel(ns))}</button>`).join('') + '</div>';
+    if (decisions.length && !isTerminal(stage)) {
+      html += '<div class="action-buttons">';
+      decisions.forEach(d => { html += `<button class="btn ${d.class}" onclick="App.doStage(null,'${d.to}','${d.decision}')">${esc(d.label)}</button>`; });
+      html += '</div>';
+    }
     html += '<div class="action-notes"><input id="d-notes" placeholder="Notes (optional)" /></div>';
     return html;
   }
@@ -207,13 +258,13 @@
     const events = (o.events || []).slice().sort((a, b) => new Date(a.eventTimestamp || 0) - new Date(b.eventTimestamp || 0));
     const completedStages = new Set(); events.forEach(e => { if (e.toStage) completedStages.add(String(e.toStage).toUpperCase()); });
     const current = String(o.currentStage || 'STOCK_CHECK').toUpperCase(), nextDue = o.nextActionDue ? shortDate(o.nextActionDue) : '—';
+    const decisions = DECISION_FLOW[current] || [];
     let html = '<div class="journey-list">';
     stages.forEach((st, idx) => {
       const code = String(st.stageCode || '').toUpperCase(), isDone = completedStages.has(code) && code !== current, isCurrent = code === current;
       let statusClass = 'future', statusText = 'Not started'; if (isDone) { statusClass = 'done'; statusText = 'Completed'; } if (isCurrent) { statusClass = 'current'; statusText = 'In progress'; }
       const stageEvents = events.filter(e => String(e.toStage || '').toUpperCase() === code), lastEvent = stageEvents[stageEvents.length - 1];
-      const canMove = isCurrent && !isTerminal(code) && (STAGE_FLOW[code] || []).length > 0;
-      html += `<div class="journey-item ${statusClass}"><div class="j-num">${idx + 1}</div><div class="j-body"><div class="j-title"><strong>${esc(st.stageName || code)}</strong><span class="j-badge ${statusClass}">${statusText}</span></div><div class="j-meta">${esc(st.defaultOwner || '—')} · Planned: ${st.tatOfficeHours || st.tatOfficeDays || '—'} hrs${isCurrent ? ` · Due: ${nextDue}` : ''}</div>${lastEvent ? `<div class="j-actual">${esc(shortDate(lastEvent.eventTimestamp))} · ${esc(lastEvent.doneBy || '')}</div>` : ''}${lastEvent && lastEvent.notes ? `<div class="j-note">${esc(lastEvent.notes)}</div>` : ''}${canMove ? `<div style="margin-top:8px"><button class="btn primary" style="font-size:12px;padding:6px 12px" onclick="App.doStage(null,'${(STAGE_FLOW[code] || [])[0]}')">Move to ${esc(stageLabel((STAGE_FLOW[code] || [])[0]))}</button></div>` : ''}</div></div>`;
+      html += `<div class="journey-item ${statusClass}"><div class="j-num">${idx + 1}</div><div class="j-body"><div class="j-title"><strong>${esc(st.stageName || code)}</strong><span class="j-badge ${statusClass}">${statusText}</span></div><div class="j-meta">${esc(st.defaultOwner || '—')} · Planned: ${st.tatOfficeHours || st.tatOfficeDays || '—'} hrs${isCurrent ? ` · Due: ${nextDue}` : ''}</div>${lastEvent ? `<div class="j-actual">${esc(shortDate(lastEvent.eventTimestamp))} · ${esc(lastEvent.doneBy || '')}</div>` : ''}${lastEvent && lastEvent.notes ? `<div class="j-note">${esc(lastEvent.notes)}</div>` : ''}</div></div>`;
     });
     html += '</div>'; container.innerHTML = html;
   }
@@ -222,7 +273,7 @@
     orderId = orderId || state.selected;
     if (!orderId) { toast('No order selected', 'error'); return; }
     const notes = $('#d-notes') ? $('#d-notes').value : '';
-    if (!confirm('Move to ' + stageLabel(toStage) + (decision ? ' (' + decision + ')' : '') + '?')) return;
+    if (!confirm('Move to ' + stageLabel(toStage) + (decision ? ' (' + decision.replace(/_/g, ' ') + ')' : '') + '?')) return;
     setLoading(true);
     try {
       const res = await rpc('recordStageEvent', [orderId, toStage, decision || '', notes, '']);
