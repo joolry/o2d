@@ -108,28 +108,34 @@
     $('#app-screen').style.display = 'none';
   }
 
-  function showApp() {
-    $('#login-screen').style.display = 'none';
-    $('#app-screen').style.display = 'flex';
-    if (state.user) {
-      const name = state.user.name || state.user.username || '—';
-      const stages = isAdmin() ? 'all' : (state.allowedStages || []).join(', ') || 'none';
-      if ($('#user-name')) $('#user-name').textContent = name;
-      if ($('#user-role')) $('#user-role').textContent = (state.user.role || '') + ' · ' + stages;
-      const av = $('#user-avatar');
-      if (av) {
-        const parts = String(name).trim().split(/\s+/);
-        av.textContent = ((parts[0] && parts[0][0]) || 'U') + ((parts[1] && parts[1][0]) || '');
-      }
+function showApp() {
+  $('#login-screen').style.display = 'none';
+  $('#app-screen').style.display = 'flex';
+  if (state.user) {
+    // Fallback: old snapshot uses allowedBoxes
+    if (!state.user.allowedStages && state.user.allowedBoxes) {
+      state.user.allowedStages = state.user.allowedBoxes;
     }
-    applyNavAccess();
-    startAutoRefresh();
-    if (hasAnyStage() && !isAdmin() && !isViewer()) {
-      setView('mywork');
-    } else {
-      setView('dashboard');
+    state.allowedStages = state.user.allowedStages || [];
+
+    const name = state.user.name || state.user.username || '—';
+    const stages = isAdmin() ? 'all' : (state.allowedStages || []).join(', ') || 'none';
+    if ($('#user-name')) $('#user-name').textContent = name;
+    if ($('#user-role')) $('#user-role').textContent = (state.user.role || '') + ' · ' + stages;
+    const av = $('#user-avatar');
+    if (av) {
+      const parts = String(name).trim().split(/\s+/);
+      av.textContent = ((parts[0] && parts[0][0]) || 'U') + ((parts[1] && parts[1][0]) || '');
     }
   }
+  applyNavAccess();
+  startAutoRefresh();
+  if (hasAnyStage() && !isAdmin() && !isViewer()) {
+    setView('mywork');
+  } else {
+    setView('dashboard');
+  }
+}
 
   function startAutoRefresh() {
     stopAutoRefresh();
