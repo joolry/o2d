@@ -70,7 +70,20 @@
   function stageLabel(code) { return STAGE_LABELS[String(code || '').toUpperCase()] || code || '—'; }
   function getStages() { return (state.stages && state.stages.length) ? state.stages : DEFAULT_STAGES; }
   function setLoading(on) { state.loading = on; const el = $('#global-loading'); if (el) { el.style.display = on ? 'flex' : 'none'; el.innerHTML = on ? '<span class="spinner"></span> Loading...' : ''; } }
+  function hideLoadingOverlay() { const el = $('#loading-overlay'); if (el) el.classList.add('hidden'); }
   function toast(msg, type) { const el = $('#toast'); if (!el) return; el.textContent = msg; el.className = 'toast show' + (type === 'error' ? ' error' : type === 'ok' ? ' ok' : ''); clearTimeout(el._t); el._t = setTimeout(() => { el.className = 'toast'; }, 2800); }
+  function confirmDialog(title, msg) {
+    return new Promise(resolve => {
+      const overlay = $('#confirm-overlay'), titleEl = $('#confirm-title'), msgEl = $('#confirm-msg'), okBtn = $('#confirm-ok'), cancelBtn = $('#confirm-cancel');
+      if (!overlay) { resolve(true); return; }
+      if (titleEl) titleEl.textContent = title || 'Confirm';
+      if (msgEl) msgEl.textContent = msg || 'Are you sure?';
+      overlay.style.display = 'flex';
+      const cleanup = () => { overlay.style.display = 'none'; okBtn.onclick = null; cancelBtn.onclick = null; };
+      okBtn.onclick = () => { cleanup(); resolve(true); };
+      cancelBtn.onclick = () => { cleanup(); resolve(false); };
+    });
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>').replace(/"/g, '"'); }
   function delayVal(o) { const d = parseFloat(o.delayOfficeHrs); return isNaN(d) ? 0 : d; }
   function shortDate(s) { if (!s) return '—'; const t = String(s).replace('T', ' '); return t.length > 16 ? t.slice(5, 16) : t.slice(0, 16); }
@@ -141,6 +154,7 @@
       if (bootRes && bootRes.success) { state.stages = bootRes.stages || []; if (bootRes.user) { state.user = Object.assign({}, state.user, bootRes.user); state.allowedStages = bootRes.user.allowedStages || state.allowedStages || []; } }
       if (!state.stages || !state.stages.length) { const st = await rpc('getStages', []); if (st && st.success && st.stages && st.stages.length) state.stages = st.stages; }
       applyNavAccess(); renderAll();
+      hideLoadingOverlay();
     } finally { if (!silent) setLoading(false); }
   }
 
@@ -273,7 +287,8 @@
     orderId = orderId || state.selected;
     if (!orderId) { toast('No order selected', 'error'); return; }
     const notes = $('#d-notes') ? $('#d-notes').value : '';
-    if (!confirm('Move to ' + stageLabel(toStage) + (decision ? ' (' + decision.replace(/_/g, ' ') + ')' : '') + '?')) return;
+    const confirmed = await confirmDialog('Move Stage', 'Move to ' + stageLabel(toStage) + (decision ? ' (' + decision.replace(/_/g, ' ') + ')' : '') + '?');
+    if (!confirmed) return;
     setLoading(true);
     try {
       const res = await rpc('recordStageEvent', [orderId, toStage, decision || '', notes, '']);
