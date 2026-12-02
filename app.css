@@ -1417,3 +1417,6 @@ html, body {
   background: var(--surface);
   border-color: var(--border);
 }
+
+.late-badge { color: var(--danger); font-weight: 600; font-size: 11px; }
+.info-item .late { color: var(--danger); font-weight: 600; }
