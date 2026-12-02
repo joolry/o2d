@@ -651,7 +651,42 @@ function showApp() {
     } finally {
       setLoading(false);
     }
+    // Priority / Expected Date / Internal Notes (admin/ops)
+if (isAdmin() || !isViewer()) {
+  html += '<h3>Priority & Notes</h3>';
+  html += '<div class="form-grid">';
+  html += '<select id="d-priority">';
+  html += '<option value="">— Priority —</option>';
+  html += '<option value="Normal"' + (o.priority === 'Normal' ? ' selected' : '') + '>Normal</option>';
+  html += '<option value="High"' + (o.priority === 'High' ? ' selected' : '') + '>High</option>';
+  html += '<option value="Urgent"' + (o.priority === 'Urgent' ? ' selected' : '') + '>Urgent</option>';
+  html += '</select>';
+  html += '<input id="d-expected" type="date" value="' + (o.expectedDispatchDate || '').slice(0, 10) + '" placeholder="Expected dispatch" />';
+  html += '<input id="d-internal" placeholder="Internal notes" value="' + (o.internalNotes || '') + '" />';
+  html += '<button class="btn primary" onclick="App.savePriority()">Save</button>';
+  html += '</div>';
+}
   }
+
+async function savePriority() {
+  const orderId = state.detailId;
+  if (!orderId) return;
+  const priority = $('#d-priority').value;
+  const expected = $('#d-expected').value;
+  const notes = $('#d-internal').value;
+  const res = await rpc('updateOrder', [state.user.username, state.user.role, state.user.name, orderId, {
+    priority: priority,
+    expectedDispatchDate: expected,
+    internalNotes: notes
+  }]);
+  if (res.success) {
+    toast('Saved');
+    refresh();
+  } else {
+    toast(res.error || 'Failed', 'error');
+  }
+}
+
 
   function closeDetail() {
     $('#detail-overlay').style.display = 'none';
@@ -996,4 +1031,3 @@ function renderOrderJourney(o) {
   html += '</div>';
   container.innerHTML = html;
 }
-
