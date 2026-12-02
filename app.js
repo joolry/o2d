@@ -1,4 +1,4 @@
-// JOOLRY Order FMS v3.4 — Fixed: Vercel auto-prepends user info
+// JOOLRY Order FMS v3.5 — All fixes
 (function () {
   'use strict';
   const C = window.Core;
@@ -18,23 +18,22 @@
   function role() { return String(state.user && state.user.role || '').toLowerCase(); }
   function isAdmin() { return role() === 'admin'; }
   function isViewer() { return role() === 'viewer'; }
-  function canDoStage(stageCode) { if (isAdmin()) return true; if (isViewer()) return false; const allowed = state.allowedStages || []; if (allowed.indexOf('ALL') !== -1) return true; return allowed.indexOf(String(stageCode || '').toUpperCase()) !== -1; }
+  function canDoStage(stageCode) { if (isAdmin()) return true; if (isViewer()) return false; const allowed = state.allowedStages || []; return allowed.indexOf('ALL') !== -1 || allowed.indexOf(String(stageCode || '').toUpperCase()) !== -1; }
   function hasAnyStage() { return isAdmin() || (state.allowedStages && state.allowedStages.length > 0); }
   function isOpen(o) { const s = String(o.overallStatus || '').toLowerCase(); return s !== 'completed' && s !== 'refunded' && s !== 'cancelled'; }
   function isTerminal(stage) { return ['DISPATCHED', 'REFUNDED', 'CANCELLED'].indexOf(String(stage || '').toUpperCase()) !== -1; }
   function stageLabel(code) { return STAGE_LABELS[String(code || '').toUpperCase()] || code || '—'; }
   function getStages() { return (state.stages && state.stages.length) ? state.stages : DEFAULT_STAGES; }
-  function setLoading(on) { state.loading = on; const el = $('#global-loading'), btn = $('#btn-refresh'); if (el) el.style.display = on ? 'block' : 'none'; if (btn) { btn.disabled = on; btn.textContent = on ? '…' : '↻'; } }
+  function setLoading(on) { state.loading = on; const el = $('#global-loading'); if (el) { el.style.display = on ? 'flex' : 'none'; el.innerHTML = on ? '<span class="spinner"></span> Loading...' : ''; } }
   function toast(msg, type) { const el = $('#toast'); if (!el) return; el.textContent = msg; el.className = 'toast show' + (type === 'error' ? ' error' : type === 'ok' ? ' ok' : ''); clearTimeout(el._t); el._t = setTimeout(() => { el.className = 'toast'; }, 2800); }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>').replace(/"/g, '"'); }
   function delayVal(o) { const d = parseFloat(o.delayOfficeHrs); return isNaN(d) ? 0 : d; }
   function shortDate(s) { if (!s) return '—'; const t = String(s).replace('T', ' '); return t.length > 16 ? t.slice(5, 16) : t.slice(0, 16); }
   function isOverdue(o) { if (!o.nextActionDue) return false; try { return new Date(String(o.nextActionDue).replace(' ', 'T')) < new Date(); } catch (e) { return false; } }
-  function orderNeedsMyAction(o) { if (!isOpen(o) || isViewer()) return false; const stage = String(o.currentStage || 'STOCK_CHECK').toUpperCase(); return canDoStage(stage) && !isTerminal(stage); }
+  function orderNeedsMyAction(o) { if (!isOpen(o) || isViewer()) return false; return canDoStage(String(o.currentStage || 'STOCK_CHECK').toUpperCase()) && !isTerminal(o.currentStage); }
 
   function filteredOrders(filter, searchQ, stageFilter) {
-    let list = state.orders || [];
-    const q = (searchQ || '').toLowerCase().trim();
+    let list = state.orders || [], q = (searchQ || '').toLowerCase().trim();
     if (filter === 'open') list = list.filter(isOpen);
     else if (filter === 'mine') list = list.filter(orderNeedsMyAction);
     else if (filter === 'late') list = list.filter(o => isOpen(o) && delayVal(o) > 0);
@@ -219,7 +218,6 @@
     html += '</div>'; container.innerHTML = html;
   }
 
-  // FIXED: Vercel auto-prepends username/role/name, so we only send orderId and other params
   async function doStage(orderId, toStage, decision) {
     orderId = orderId || state.selected;
     if (!orderId) { toast('No order selected', 'error'); return; }
