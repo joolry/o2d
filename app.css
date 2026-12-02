@@ -975,3 +975,41 @@ button, input, select, textarea { font-family: inherit; }
 [data-theme="dark"] .journey-item.current { background: rgba(37,99,235,0.1); }
 [data-theme="dark"] .sticky-col { background: var(--surface); }
 [data-theme="dark"] .fms-table tbody tr:hover .sticky-col { background: var(--surface-2); }
+
+/* ── Kanban move button ──────────────────────────────────────── */
+.kc-move {
+  display: block;
+  width: calc(100% - 16px);
+  margin: 8px;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.kc-move:hover { background: var(--primary-hover); }
+
+/* ── Hide scrollbar but keep scroll ──────────────────────────── */
+.kanban-board::-webkit-scrollbar { height: 6px; }
+.kanban-board::-webkit-scrollbar-track { background: transparent; }
+.kanban-board::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.kanban-cards::-webkit-scrollbar { width: 4px; }
+.kanban-cards::-webkit-scrollbar-track { background: transparent; }
+.kanban-cards::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+/* ── Logo white background ───────────────────────────────────── */
+.sidebar-logo-img {
+  background: #fff;
+  border-radius: 8px;
+  padding: 4px 8px;
+  filter: none !important;
+}
+.login-logo {
+  background: #fff;
+  border-radius: 8px;
+  padding: 6px 12px;
+}
