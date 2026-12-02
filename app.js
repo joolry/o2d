@@ -15,24 +15,24 @@
   // Decision-based flow matching the diagram
   const DECISION_FLOW = {
     STOCK_CHECK: [
-      { to: 'READY_PACKING', label: 'Available → Ready Packing', decision: 'Available', class: 'primary' },
-      { to: 'VENDOR_CONTACT', label: 'Not Available → Vendor', decision: 'Not Available', class: 'warn' }
+      { to: 'READY_PACKING', label: 'YES — Stock Available', decision: 'Available', class: 'primary' },
+      { to: 'VENDOR_CONTACT', label: 'NO — Contact Vendor', decision: 'Not Available', class: 'warn' }
     ],
     VENDOR_CONTACT: [
-      { to: 'VENDOR_ARRANGE', label: 'Within 1 Week → Arrange', decision: 'Within_1_Week', class: 'primary' },
-      { to: 'DELAYED', label: 'More than 1 Week → Delayed', decision: 'More_Than_1_Week', class: 'warn' },
-      { to: 'CLIENT_DECISION', label: 'Unavailable → Contact Client', decision: 'Unavailable', class: 'danger' }
+      { to: 'VENDOR_ARRANGE', label: 'Within 1 Week', decision: 'Within_1_Week', class: 'primary' },
+      { to: 'DELAYED', label: 'More than 1 Week', decision: 'More_Than_1_Week', class: 'warn' },
+      { to: 'CLIENT_DECISION', label: 'Unavailable', decision: 'Unavailable', class: 'danger' }
     ],
     VENDOR_ARRANGE: [
       { to: 'READY_PACKING', label: 'Arranged → Ready Packing', decision: 'Arranged', class: 'primary' },
       { to: 'VENDOR_FOLLOWUP', label: 'Pending → Follow-up', decision: 'Pending', class: 'warn' }
     ],
     VENDOR_FOLLOWUP: [
-      { to: 'READY_PACKING', label: 'Received → Ready Packing', decision: 'Received', class: 'primary' },
-      { to: 'VENDOR_FOLLOWUP', label: 'Not Yet → Continue', decision: 'Not_Received', class: 'warn' }
+      { to: 'READY_PACKING', label: 'YES — Product Received', decision: 'Received', class: 'primary' },
+      { to: 'VENDOR_FOLLOWUP', label: 'NO — Continue Follow-up', decision: 'Not_Received', class: 'warn' }
     ],
     CLIENT_DECISION: [
-      { to: 'READY_PACKING', label: 'Similar Product', decision: 'Similar_Product', class: 'primary' },
+      { to: 'READY_PACKING', label: 'Similar Option', decision: 'Similar_Product', class: 'primary' },
       { to: 'REFUND_PROCESS', label: 'Refund', decision: 'Refund', class: 'danger' },
       { to: 'VENDOR_FOLLOWUP', label: 'Wait', decision: 'Wait', class: '' }
     ],
