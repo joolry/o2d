@@ -15,6 +15,17 @@
 </head>
 
 <body>
+  <!-- LOADING OVERLAY -->
+  <div id="loading-overlay" class="loading-overlay">
+    <div class="loading-content">
+      <div class="loading-logo-wrap">
+        <div class="loading-ring"></div>
+        <img class="loading-logo" src="https://joolry.in/cdn/shop/files/Joolry_Logo_160x.png?v=1661766461" alt="J" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+        <div class="loading-logo-fallback" style="display:none">J</div>
+      </div>
+      <div class="loading-text">Loading...</div>
+    </div>
+  </div>
   <!-- LOGIN -->
   <div id="login-screen" class="screen login-screen">
     <div class="login-bg"></div>
@@ -338,6 +349,19 @@
       <div id="d-timeline" class="timeline"></div>
     </div>
   </aside>
+
+  <!-- CONFIRM DIALOG -->
+  <div id="confirm-overlay" class="confirm-overlay" style="display:none">
+    <div class="confirm-box">
+      <div class="confirm-icon">?</div>
+      <div class="confirm-title" id="confirm-title">Confirm</div>
+      <div class="confirm-msg" id="confirm-msg">Are you sure?</div>
+      <div class="confirm-btns">
+        <button class="btn" id="confirm-cancel">Cancel</button>
+        <button class="btn primary" id="confirm-ok">Confirm</button>
+      </div>
+    </div>
+  </div>
 
   <div id="toast" class="toast"></div>
 
