@@ -1275,3 +1275,16 @@ button, input, select, textarea { font-family: inherit; }
 .kc-pri { font-size: 10px; color: var(--primary); font-weight: 600; margin-top: 2px; }
 .kanban-card.late .kc-late { color: var(--danger); }
 .kanban-card.late { border-left: 4px solid var(--danger) !important; }
+
+/* Multiple action buttons on Kanban cards */
+.kanban-card .kc-move {
+  display: inline-block;
+  margin: 3px 3px 0 0;
+  font-size: 11px;
+  padding: 5px 8px;
+  white-space: normal;
+  line-height: 1.2;
+}
+.kanban-card {
+  padding-bottom: 8px;
+}
