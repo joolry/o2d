@@ -596,11 +596,19 @@
             const a = notes.match(/AWB: ([^·|]+)/);
             if (m || a) await rpc('updateCourier', [orderId, m ? m[1].trim() : '', a ? a[1].trim() : '', 'No'], 60000).catch(()=>{});
           }
-          toast('Saved to ' + stageLabel(toStage), 'ok');
+          toast('Saved: ' + stageLabel(toStage), 'ok');
         } else {
-          if (order && prevStage) order.currentStage = prevStage;
+          // Keep optimistic update — don't auto-revert
+          // Mark as unsaved so user knows
+          if (order) order._unsaved = true;
           renderCurrentView();
-          toast('Save timed out — reverted. ' + (lastErr || ''), 'error');
+          toast('Save failed (will retry later): ' + (lastErr || 'timeout'), 'warn');
+          // Schedule a background retry in 10s
+          setTimeout(() => {
+            rpc('recordStageEvent', [orderId, toStage, decision || '', notes, ''], 60000).then(r => {
+              if (r && r.success && order) { order._unsaved = false; toast('Saved: ' + stageLabel(toStage), 'ok'); }
+            }).catch(()=>{});
+          }, 10000);
         }
       } finally {
         _pendingOrders.delete(orderId);
