@@ -1335,3 +1335,14 @@ button, input, select, textarea { font-family: inherit; }
 .journey-item.future .j-num { background: var(--surface-2); color: var(--text-muted); }
 .j-badge.done { background: var(--ok-soft); color: var(--ok); }
 .j-badge.current { background: var(--primary-soft); color: var(--primary); }
+
+/* Items table polish */
+.items-table .item-name { font-weight: 500; max-width: 220px; }
+.items-table .qty { text-align: center; }
+.items-table .val { font-weight: 600; text-align: right; }
+.items-table th:last-child, .items-table td:last-child { text-align: right; }
+
+/* Journey cleaner */
+.journey-item.done { opacity: 0.85; }
+.journey-item.current { border-color: var(--primary); background: var(--primary-soft); }
+.j-actual { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
