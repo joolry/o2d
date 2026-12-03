@@ -107,17 +107,35 @@
   function isOverdue(o) { if (!o.nextActionDue) return false; try { return new Date(String(o.nextActionDue).replace(' ', 'T')) < new Date(); } catch (e) { return false; } }
   function orderNeedsMyAction(o) { if (!isOpen(o) || isViewer()) return false; return canDoStage(String(o.currentStage || 'STOCK_CHECK').toUpperCase()) && !isTerminal(o.currentStage); }
 
-  function filteredOrders(filter, searchQ, stageFilter) {
-    let list = state.orders || [], q = (searchQ || '').toLowerCase().trim();
+  function filteredOrders(opts) {
+    opts = opts || {};
+    let list = state.orders || [];
+    const q = (opts.search || opts.q || '').toLowerCase().trim();
+    const filter = opts.filter || 'all';
     if (filter === 'open') list = list.filter(isOpen);
     else if (filter === 'mine') list = list.filter(orderNeedsMyAction);
     else if (filter === 'late') list = list.filter(o => isOpen(o) && delayVal(o) > 0);
     else if (filter === 'completed') list = list.filter(o => String(o.overallStatus || '').toLowerCase() === 'completed');
     else if (filter === 'refunded') list = list.filter(o => { const s = String(o.overallStatus || '').toLowerCase(); const st = String(o.currentStage || '').toUpperCase(); return s === 'refunded' || st === 'REFUND_PROCESS' || st === 'REFUNDED'; });
-    if (stageFilter) list = list.filter(o => String(o.currentStage || '').toUpperCase() === stageFilter.toUpperCase());
-    if (q) list = list.filter(o => [o.orderId, o.shopifyNo, o.clientName, o.city, o.phone, o.currentStage, o.overallStatus, o.notes].join(' ').toLowerCase().indexOf(q) !== -1);
+    else if (filter === 'due') list = list.filter(o => isOpen(o) && isOverdue(o));
+    if (opts.stage) list = list.filter(o => String(o.currentStage || '').toUpperCase() === String(opts.stage).toUpperCase());
+    if (opts.city) list = list.filter(o => String(o.city || '').toLowerCase().indexOf(opts.city.toLowerCase()) !== -1);
+    if (opts.courier) list = list.filter(o => String(o.courier || '').toLowerCase().indexOf(opts.courier.toLowerCase()) !== -1);
+    if (opts.priority) list = list.filter(o => String(o.priority || '').toLowerCase() === opts.priority.toLowerCase());
+    if (opts.status) list = list.filter(o => String(o.overallStatus || '').toLowerCase() === opts.status.toLowerCase());
+    if (opts.delay === 'ontime') list = list.filter(o => delayVal(o) <= 0);
+    else if (opts.delay === 'late') list = list.filter(o => delayVal(o) > 0 && delayVal(o) < 24);
+    else if (opts.delay === 'verylate') list = list.filter(o => delayVal(o) >= 24);
+    if (q) list = list.filter(o => [o.orderId, o.shopifyNo, o.clientName, o.city, o.phone, o.currentStage, o.overallStatus, o.notes, o.courier].join(' ').toLowerCase().indexOf(q) !== -1);
     return list;
   }
+
+
+  function fillSelect(id, values, emptyLabel) {
+    const el = $(id); if (!el || el.options.length > 1) return;
+    (values || []).forEach(v => { if (!v) return; const o = document.createElement('option'); o.value = v; o.textContent = v; el.appendChild(o); });
+  }
+  function unique(arr) { return [...new Set((arr || []).filter(Boolean))].sort(); }
 
   async function boot() { if (!getToken()) { hideLoadingOverlay(); showLogin(); return; } state.user = getUser(); showApp(); await refresh(); }
   function showLogin() { hideLoadingOverlay(); $('#login-screen').style.display = 'flex'; $('#app-screen').style.display = 'none'; }
@@ -192,7 +210,7 @@
   }
 
   function renderDashboard() {
-    const open = (state.orders || []).filter(isOpen), late = open.filter(o => delayVal(o) > 0), mine = open.filter(orderNeedsMyAction), refunded = filteredOrders('refunded');
+    const open = (state.orders || []).filter(isOpen), late = open.filter(o => delayVal(o) > 0), mine = open.filter(orderNeedsMyAction), refunded = filteredOrders({filter:'refunded'});
     const greeting = $('#greeting'); if (greeting) { const hour = new Date().getHours(); const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'; const name = (state.user && (state.user.name || state.user.username)) || ''; greeting.textContent = hello + (name ? ', ' + name.split(' ')[0] : '') + ' 👋'; }
     const stats = $('#stats-row'); if (stats) stats.innerHTML = `<div class="stat-card"><div class="stat-n">${open.length}</div><div class="stat-l">Open</div></div><div class="stat-card late"><div class="stat-n">${late.length}</div><div class="stat-l">Late</div></div><div class="stat-card"><div class="stat-n">${mine.length}</div><div class="stat-l">My Work</div></div><div class="stat-card"><div class="stat-n">${refunded.length}</div><div class="stat-l">Refunds</div></div>`;
     const stages = getStages(), stageCounts = {}; stages.forEach(s => stageCounts[s.stageCode] = 0); open.forEach(o => { const s = String(o.currentStage || 'STOCK_CHECK').toUpperCase(); stageCounts[s] = (stageCounts[s] || 0) + 1; });
@@ -212,18 +230,28 @@
     return `<div class="work-card ${late ? 'late' : ''}" onclick="App.openDetail('${esc(o.orderId)}')"><div class="wc-top"><span class="wc-id">${esc(o.orderId)}</span><span class="wc-stage">${esc(stageLabel(stage))}</span></div><div class="wc-name">${esc(o.clientName || '—')}</div><div class="wc-meta"><span>${money(o.orderValue)}</span><span>${esc(o.city || '')}</span>${late ? `<span class="late-badge">+${delayVal(o).toFixed(0)}h late</span>` : ''}${o.courier ? `<span class="wc-courier">${esc(o.courier)}</span>` : ''}${o.nextActionDue ? `<span>${isOverdue(o) ? 'Overdue: ' : 'Due: '}${shortDate(o.nextActionDue)}</span>` : ''}</div>${journey}</div>`;
   }
 
-  function renderMyWork() { const list = filteredOrders('mine'), el = $('#mywork-list'); if (!el) return; el.innerHTML = list.length ? list.map(o => workCard(o, true)).join('') : '<div class="empty-hint">No pending work for you right now.</div>'; }
+  function renderMyWork() {
+    const search = ($('#mywork-search') && $('#mywork-search').value) || '';
+    const stage = ($('#mywork-stage') && $('#mywork-stage').value) || '';
+    const city = ($('#mywork-city') && $('#mywork-city').value) || '';
+    const delay = ($('#mywork-delay') && $('#mywork-delay').value) || '';
+    fillSelect('#mywork-stage', unique((state.orders||[]).map(o => String(o.currentStage||'').toUpperCase())), 'All stages');
+    fillSelect('#mywork-city', unique((state.orders||[]).map(o => o.city)), 'All cities');
+    const list = filteredOrders({filter:'mine', search, stage, city, delay});
+    const el = $('#mywork-list'); if (!el) return;
+    el.innerHTML = list.length ? list.map(o => workCard(o, true)).join('') : '<div class="empty-hint">No pending work for you right now.</div>';
+  }
 
   function renderKanban() {
     const filter = ($('#kanban-filter') && $('#kanban-filter').value) || 'open', q = ($('#kanban-search') && $('#kanban-search').value) || '', city = ($('#kanban-city') && $('#kanban-city').value) || '', courier = ($('#kanban-courier') && $('#kanban-courier').value) || '';
-    let list = filteredOrders(filter === 'mine' ? 'mine' : filter, q);
+    let list = filteredOrders({filter: filter === 'mine' ? 'mine' : filter, search: q, city: city, courier: courier});
     if (city) list = list.filter(o => String(o.city || '').toLowerCase() === city.toLowerCase());
     if (courier) list = list.filter(o => String(o.courier || '').toLowerCase().indexOf(courier.toLowerCase()) !== -1);
     const board = $('#kanban-board'); if (!board) return;
     const stages = getStages().filter(s => KANBAN_STAGES.indexOf(s.stageCode) !== -1);
     board.innerHTML = stages.map(stage => {
       const colOrders = list.filter(o => String(o.currentStage || 'STOCK_CHECK').toUpperCase() === stage.stageCode);
-      const decisions = DECISION_FLOW[stage.stageCode] || [];
+      const decisions = canDoStage(stage.stageCode) ? (DECISION_FLOW[stage.stageCode] || []) : [];
       return `<div class="kanban-col"><div class="kanban-col-head">${esc(stage.stageName || stage.stageCode)} <span class="count">${colOrders.length}</span></div><div class="kanban-cards">${colOrders.length ? colOrders.slice(0, 20).map(o => {
         const btns = decisions.slice(0, 2).map(d => `<button class="kc-move ${d.class}" onclick="event.stopPropagation();App.doStage('${esc(o.orderId)}','${d.to}','${d.decision}')">${esc(d.label.split('→')[0].trim())}</button>`).join('');
         return `<div class="kanban-card ${delayVal(o) > 0 ? 'late' : ''}" data-oid="${esc(o.orderId)}"><div onclick="App.openDetail('${esc(o.orderId)}')"><div class="kc-id">${esc(o.orderId)}</div><div class="kc-name">${esc(o.clientName || '—')}</div><div class="kc-meta">${money(o.orderValue)} · ${esc(o.city || '')}</div>${delayVal(o) > 0 ? `<div class="kc-late">+${delayVal(o).toFixed(0)}h</div>` : ''}</div>${btns}</div>`;
@@ -234,9 +262,34 @@
     const courierSel = $('#kanban-courier'); if (courierSel && courierSel.options.length <= 1) couriers.forEach(c => { const opt = document.createElement('option'); opt.value = c; opt.textContent = c; courierSel.appendChild(opt); });
   }
 
-  function renderDue() { const list = (state.orders || []).filter(o => isOpen(o) && isOverdue(o)), el = $('#due-list'); if (el) el.innerHTML = list.length ? list.map(o => workCard(o, true)).join('') : '<div class="empty-hint">No overdue orders</div>'; }
-  function renderLate() { const list = filteredOrders('late'), el = $('#late-list'); if (el) el.innerHTML = list.length ? list.map(o => workCard(o, true)).join('') : '<div class="empty-hint">No late orders</div>'; }
-  function renderRefund() { const list = filteredOrders('refunded'), el = $('#refund-list'); if (!el) return; el.innerHTML = list.length ? list.map(o => `<div class="work-card" onclick="App.openDetail('${esc(o.orderId)}')"><div class="wc-top"><span class="wc-id">${esc(o.orderId)}</span><span class="wc-stage">${esc(stageLabel(o.currentStage || 'REFUND_PROCESS'))}</span></div><div class="wc-name">${esc(o.clientName || '—')}</div><div class="wc-meta"><span>${money(o.orderValue)}</span><span>${esc(o.city || '')}</span><span>${esc(o.refundStatus || o.overallStatus || '')}</span></div></div>`).join('') : '<div class="empty-hint">No refund orders</div>'; }
+  function renderDue() {
+    const search = ($('#due-search') && $('#due-search').value) || '';
+    const stage = ($('#due-stage') && $('#due-stage').value) || '';
+    const city = ($('#due-city') && $('#due-city').value) || '';
+    fillSelect('#due-stage', unique((state.orders||[]).map(o => String(o.currentStage||'').toUpperCase())), 'All stages');
+    fillSelect('#due-city', unique((state.orders||[]).map(o => o.city)), 'All cities');
+    const list = filteredOrders({filter:'due', search, stage, city});
+    const el = $('#due-list'); if (el) el.innerHTML = list.length ? list.map(o => workCard(o, true)).join('') : '<div class="empty-hint">No overdue orders</div>';
+  }
+  function renderLate() {
+    const search = ($('#late-search') && $('#late-search').value) || '';
+    const stage = ($('#late-stage') && $('#late-stage').value) || '';
+    const city = ($('#late-city') && $('#late-city').value) || '';
+    const delay = ($('#late-delay') && $('#late-delay').value) || 'late';
+    fillSelect('#late-stage', unique((state.orders||[]).map(o => String(o.currentStage||'').toUpperCase())), 'All stages');
+    fillSelect('#late-city', unique((state.orders||[]).map(o => o.city)), 'All cities');
+    const list = filteredOrders({filter:'late', search, stage, city, delay: delay === 'late' ? '' : delay});
+    const el = $('#late-list'); if (el) el.innerHTML = list.length ? list.map(o => workCard(o, true)).join('') : '<div class="empty-hint">No late orders</div>';
+  }
+  function renderRefund() {
+    const search = ($('#refund-search') && $('#refund-search').value) || '';
+    const stage = ($('#refund-stage') && $('#refund-stage').value) || '';
+    const city = ($('#refund-city') && $('#refund-city').value) || '';
+    fillSelect('#refund-city', unique((state.orders||[]).map(o => o.city)), 'All cities');
+    const list = filteredOrders({filter:'refunded', search, stage, city});
+    const el = $('#refund-list'); if (!el) return;
+    el.innerHTML = list.length ? list.map(o => `<div class="work-card" onclick="App.openDetail('${esc(o.orderId)}')"><div class="wc-top"><span class="wc-id">${esc(o.orderId)}</span><span class="wc-stage">${esc(stageLabel(o.currentStage || 'REFUND_PROCESS'))}</span></div><div class="wc-name">${esc(o.clientName || '—')}</div><div class="wc-meta"><span>${money(o.orderValue)}</span><span>${esc(o.city || '')}</span><span>${esc(o.refundStatus || o.overallStatus || '')}</span></div></div>`).join('') : '<div class="empty-hint">No refund orders</div>';
+  }
 
   function renderFmsSheet() {
     const filter = ($('#fms-filter') && $('#fms-filter').value) || 'open', q = ($('#fms-search') && $('#fms-search').value) || '', stage = ($('#fms-stage') && $('#fms-stage').value) || '', city = ($('#fms-city') && $('#fms-city').value) || '', courier = ($('#fms-courier') && $('#fms-courier').value) || '', payment = ($('#fms-payment') && $('#fms-payment').value) || '';
@@ -275,7 +328,7 @@
 
   function renderActions(order) {
     const stage = String(order.currentStage || 'STOCK_CHECK').toUpperCase();
-    const decisions = DECISION_FLOW[stage] || [];
+    const decisions = canDoStage(stage) ? (DECISION_FLOW[stage] || []) : [];
     let html = `<div class="action-current">Current: <strong>${esc(stageLabel(stage))}</strong></div>`;
     if (decisions.length && !isTerminal(stage)) {
       html += '<div class="action-buttons">';
@@ -298,7 +351,7 @@
       const code = String(st.stageCode || '').toUpperCase(), isDone = completedStages.has(code) && code !== current, isCurrent = code === current;
       let statusClass = 'future', statusText = 'Not started'; if (isDone) { statusClass = 'done'; statusText = 'Completed'; } if (isCurrent) { statusClass = 'current'; statusText = 'In progress'; }
       const stageEvents = events.filter(e => String(e.toStage || '').toUpperCase() === code), lastEvent = stageEvents[stageEvents.length - 1];
-      const stageDecisions = isCurrent ? (DECISION_FLOW[code] || []) : [];
+      const stageDecisions = (isCurrent && canDoStage(code)) ? (DECISION_FLOW[code] || []) : [];
       const btnsHtml = stageDecisions.length ? '<div class="j-actions">' + stageDecisions.map(d => `<button class="btn ${d.class || ''}" style="font-size:12px;padding:7px 12px;margin:3px" onclick="App.doStage(null,'${d.to}','${d.decision}')">${esc(d.label)}</button>`).join('') + '</div>' : '';
       html += `<div class="journey-item ${statusClass}"><div class="j-num">${idx + 1}</div><div class="j-body"><div class="j-title"><strong>${esc(st.stageName || code)}</strong><span class="j-badge ${statusClass}">${statusText}</span></div><div class="j-meta">${esc(st.defaultOwner || '—')} · Planned: ${st.tatOfficeHours || st.tatOfficeDays || '—'} hrs${isCurrent ? ` · Due: ${nextDue}` : ''}</div>${lastEvent ? `<div class="j-actual">${esc(shortDate(lastEvent.eventTimestamp))} · ${esc(lastEvent.doneBy || '')}</div>` : ''}${lastEvent && lastEvent.notes ? `<div class="j-note">${esc(lastEvent.notes)}</div>` : ''}${btnsHtml}</div></div>`;
     });
@@ -308,10 +361,12 @@
   async function doStage(orderId, toStage, decision) {
     orderId = orderId || state.selected;
     if (!orderId) { toast('No order selected', 'error'); return; }
+    const order = (state.orders || []).find(o => o.orderId === orderId);
+    const fromStage = order ? String(order.currentStage || 'STOCK_CHECK').toUpperCase() : '';
+    if (!canDoStage(fromStage)) { toast('You cannot move orders from ' + stageLabel(fromStage), 'error'); return; }
     const notes = $('#d-notes') ? $('#d-notes').value : '';
 
     // Instant optimistic update — WhatsApp speed
-    const order = (state.orders || []).find(o => o.orderId === orderId);
     const prevStage = order ? order.currentStage : null;
     if (order) {
       order.currentStage = toStage;
