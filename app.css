@@ -1288,3 +1288,19 @@ button, input, select, textarea { font-family: inherit; }
 .kanban-card {
   padding-bottom: 8px;
 }
+
+/* Distinct decision button colors */
+.btn.ok, .kc-move.ok { background: #16a34a; color: #fff; }
+.btn.info, .kc-move.info { background: #0891b2; color: #fff; }
+.btn.warn, .kc-move.warn { background: #d97706; color: #fff; }
+.btn.danger, .kc-move.danger { background: #dc2626; color: #fff; }
+.btn.primary, .kc-move.primary { background: #2563eb; color: #fff; }
+.kc-move.ok:hover { background: #15803d; }
+.kc-move.info:hover { background: #0e7490; }
+.kc-move.warn:hover { background: #b45309; }
+.kc-move.danger:hover { background: #b91c1c; }
+.kc-move.primary:hover { background: #1d4ed8; }
+
+/* Detailed order items */
+.item-row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.item-row .sku { color: var(--text-muted); font-size: 11px; }
