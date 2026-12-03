@@ -62,7 +62,7 @@
     ]
   };
 
-  const KANBAN_STAGES = ['STOCK_CHECK', 'VENDOR_CONTACT', 'VENDOR_ARRANGE', 'VENDOR_FOLLOWUP', 'CLIENT_DECISION', 'READY_PACKING', 'PACKING', 'DISPATCH', 'TRACKING_UPDATE', 'REFUND_PROCESS'];
+  const KANBAN_STAGES = ['STOCK_CHECK', 'VENDOR_CONTACT', 'VENDOR_ARRANGE', 'VENDOR_FOLLOWUP', 'CLIENT_DECISION', 'READY_PACKING', 'PACKING', 'DISPATCH', 'TRACKING_UPDATE', 'REFUND_PROCESS', 'COMPLETED'];
   const DEFAULT_STAGES = KANBAN_STAGES.map((code, i) => ({ stageCode: code, stageName: STAGE_LABELS[code] || code, sortOrder: i + 1, tatOfficeHours: 9 }));
 
   function role() { return String(state.user && state.user.role || '').toLowerCase(); }
@@ -163,7 +163,23 @@
   function stopAutoRefresh() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
   function toggleSidebar() { const sb = $('#sidebar'), bd = $('#sidebar-backdrop'); if (sb) sb.classList.toggle('open'); if (bd) bd.classList.toggle('open', sb && sb.classList.contains('open')); }
   function toggleCollapse() { const shell = $('#app-screen'); if (!shell) return; shell.classList.toggle('collapsed'); const btn = document.querySelector('.collapse-btn'); if (btn) btn.textContent = shell.classList.contains('collapsed') ? '»' : '«'; }
-  function globalSearch() { const q = ($('#global-search') && $('#global-search').value || '').trim(); if (!q) return; setView('fms'); const fs = $('#fms-search'); if (fs) { fs.value = q; renderFmsSheet(); } }
+  function globalSearch() {
+    const q = ($('#global-search') && $('#global-search').value || '').trim();
+    const v = state.view || 'dashboard';
+    if (v === 'kanban') {
+      const ks = $('#kanban-search'); if (ks) ks.value = q;
+      renderKanban();
+    } else if (v === 'fms') {
+      const fs = $('#fms-search'); if (fs) fs.value = q;
+      renderFmsSheet();
+    } else if (v === 'mywork') {
+      const ms = $('#mywork-search'); if (ms) ms.value = q;
+      renderMyWork();
+    } else {
+      // default: go to All Orders
+      if (q) { setView('fms'); const fs = $('#fms-search'); if (fs) { fs.value = q; renderFmsSheet(); } }
+    }
+  }
   function applyTheme(t) { document.documentElement.setAttribute('data-theme', t); try { localStorage.setItem('joolry_fms_theme', t); } catch (e) {} const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = t === 'dark' ? '#0f1218' : '#f4f6fa'; const btn = $('#theme-btn'); if (btn) btn.textContent = t === 'dark' ? '☀' : '◐'; }
   function toggleTheme() { applyTheme((document.documentElement.getAttribute('data-theme') || 'light') === 'dark' ? 'light' : 'dark'); }
   function initTheme() { let t = 'light'; try { t = localStorage.getItem('joolry_fms_theme') || 'light'; } catch (e) {} applyTheme(t); }
@@ -242,22 +258,61 @@
     el.innerHTML = list.length ? list.map(o => workCard(o, true)).join('') : '<div class="empty-hint">No pending work for you right now.</div>';
   }
 
+  function isDateLike(s) { return /^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}/.test(String(s||'')) || /^\d{4}-\d{2}-\d{2}/.test(String(s||'')); }
+  function clearKanbanFilters() {
+    ['kanban-search','kanban-city','kanban-courier','kanban-priority','kanban-from','kanban-to'].forEach(id => { const el = $('#'+id); if (el) el.value = ''; });
+    const f = $('#kanban-filter'); if (f) f.value = 'open';
+    renderKanban();
+  }
   function renderKanban() {
-    const filter = ($('#kanban-filter') && $('#kanban-filter').value) || 'open', q = ($('#kanban-search') && $('#kanban-search').value) || '', city = ($('#kanban-city') && $('#kanban-city').value) || '', courier = ($('#kanban-courier') && $('#kanban-courier').value) || '';
-    let list = filteredOrders({filter: filter === 'mine' ? 'mine' : filter, search: q, city: city, courier: courier});
-    if (city) list = list.filter(o => String(o.city || '').toLowerCase() === city.toLowerCase());
-    if (courier) list = list.filter(o => String(o.courier || '').toLowerCase().indexOf(courier.toLowerCase()) !== -1);
+    const filter = ($('#kanban-filter') && $('#kanban-filter').value) || 'open';
+    const q = ($('#kanban-search') && $('#kanban-search').value) || ($('#global-search') && $('#global-search').value) || '';
+    const city = ($('#kanban-city') && $('#kanban-city').value) || '';
+    const courier = ($('#kanban-courier') && $('#kanban-courier').value) || '';
+    const priority = ($('#kanban-priority') && $('#kanban-priority').value) || '';
+    const from = ($('#kanban-from') && $('#kanban-from').value) || '';
+    const to = ($('#kanban-to') && $('#kanban-to').value) || '';
+    let list = filteredOrders({filter: filter === 'mine' ? 'mine' : filter, search: q, city, courier, priority});
+    if (from || to) {
+      list = list.filter(o => {
+        const d = String(o.orderDate || o.entryTime || '').slice(0, 10);
+        if (!d) return true;
+        if (from && d < from) return false;
+        if (to && d > to) return false;
+        return true;
+      });
+    }
     const board = $('#kanban-board'); if (!board) return;
-    const stages = getStages().filter(s => KANBAN_STAGES.indexOf(s.stageCode) !== -1);
+    // Include virtual COMPLETED column
+    const stages = getStages().filter(s => KANBAN_STAGES.indexOf(s.stageCode) !== -1 && s.stageCode !== 'COMPLETED');
+    stages.push({ stageCode: 'COMPLETED', stageName: 'Completed', sortOrder: 99 });
     board.innerHTML = stages.map(stage => {
-      const colOrders = list.filter(o => String(o.currentStage || 'STOCK_CHECK').toUpperCase() === stage.stageCode);
-      const decisions = canDoStage(stage.stageCode) ? (DECISION_FLOW[stage.stageCode] || []) : [];
-      return `<div class="kanban-col"><div class="kanban-col-head">${esc(stage.stageName || stage.stageCode)} <span class="count">${colOrders.length}</span></div><div class="kanban-cards">${colOrders.length ? colOrders.slice(0, 20).map(o => {
-        const btns = decisions.slice(0, 2).map(d => `<button class="kc-move ${d.class}" onclick="event.stopPropagation();App.doStage('${esc(o.orderId)}','${d.to}','${d.decision}')">${esc(d.label.split('→')[0].trim())}</button>`).join('');
-        return `<div class="kanban-card ${delayVal(o) > 0 ? 'late' : ''}" data-oid="${esc(o.orderId)}"><div onclick="App.openDetail('${esc(o.orderId)}')"><div class="kc-id">${esc(o.orderId)}</div><div class="kc-name">${esc(o.clientName || '—')}</div><div class="kc-meta">${money(o.orderValue)} · ${esc(o.city || '')}</div>${delayVal(o) > 0 ? `<div class="kc-late">+${delayVal(o).toFixed(0)}h</div>` : ''}</div>${btns}</div>`;
+      let colOrders;
+      if (stage.stageCode === 'COMPLETED') {
+        colOrders = list.filter(o => ['DISPATCHED','REFUNDED','CANCELLED'].indexOf(String(o.currentStage||'').toUpperCase()) !== -1 || String(o.overallStatus||'').toLowerCase() === 'completed');
+      } else {
+        colOrders = list.filter(o => String(o.currentStage || 'STOCK_CHECK').toUpperCase() === stage.stageCode);
+      }
+      const decisions = (stage.stageCode !== 'COMPLETED' && canDoStage(stage.stageCode)) ? (DECISION_FLOW[stage.stageCode] || []) : [];
+      return `<div class="kanban-col"><div class="kanban-col-head">${esc(stage.stageName || stage.stageCode)} <span class="count">${colOrders.length}</span></div><div class="kanban-cards">${colOrders.length ? colOrders.slice(0, 30).map(o => {
+        const delay = delayVal(o);
+        const due = o.nextActionDue ? shortDate(o.nextActionDue) : '—';
+        const plan = o.expectedDispatchDate ? shortDate(o.expectedDispatchDate) : (o.stageStartAt ? shortDate(o.stageStartAt) : '—');
+        const btns = decisions.slice(0, 2).map(d => `<button class="kc-move ${d.class}" onclick="event.stopPropagation();App.doStage('${esc(o.orderId)}','${d.to}','${d.decision}')">${esc(d.label.split('—')[0].trim() || d.label)}</button>`).join('');
+        const lateHtml = delay > 0 ? `<div class="kc-late">+${delay.toFixed(0)}h late</div>` : `<div class="kc-ontime">On time</div>`;
+        return `<div class="kanban-card ${delay > 0 ? 'late' : ''}" data-oid="${esc(o.orderId)}"><div onclick="App.openDetail('${esc(o.orderId)}')">
+          <div class="kc-id">${esc(o.shopifyNo || o.orderId)} <span class="kc-stage-pill">${esc(stageLabel(o.currentStage))}</span></div>
+          <div class="kc-name">${esc(o.clientName || '—')}</div>
+          <div class="kc-meta">${money(o.orderValue)} · ${esc(o.city || '')}${o.phone ? ' · ' + esc(String(o.phone).slice(-4)) : ''}</div>
+          <div class="kc-times">Plan: ${esc(plan)} · Due: ${esc(due)}</div>
+          ${lateHtml}
+          ${o.priority ? `<div class="kc-pri">${esc(o.priority)}</div>` : ''}
+        </div>${btns}</div>`;
       }).join('') : '<div class="empty-hint small">Empty</div>'}</div></div>`;
     }).join('');
-    const cities = [...new Set((state.orders || []).map(o => o.city).filter(Boolean))].sort(), couriers = [...new Set((state.orders || []).map(o => o.courier).filter(Boolean))].sort();
+    // Populate selects safely (exclude date-like values from courier)
+    const cities = [...new Set((state.orders || []).map(o => o.city).filter(Boolean))].sort();
+    const couriers = [...new Set((state.orders || []).map(o => o.courier).filter(c => c && !isDateLike(c)))].sort();
     const citySel = $('#kanban-city'); if (citySel && citySel.options.length <= 1) cities.forEach(c => { const opt = document.createElement('option'); opt.value = c; opt.textContent = c; citySel.appendChild(opt); });
     const courierSel = $('#kanban-courier'); if (courierSel && courierSel.options.length <= 1) couriers.forEach(c => { const opt = document.createElement('option'); opt.value = c; opt.textContent = c; courierSel.appendChild(opt); });
   }
@@ -424,6 +479,6 @@
   function onCourierChange() {}
   async function clearCache() { toast('Refreshing…'); await refresh(); }
 
-  window.App = { boot, doLogin, doLogout, refresh, setView, toggleSidebar, toggleCollapse, toggleTheme, globalSearch, openDetail, closeDetail, doStage, doDecision: doStage, saveCourier, saveOrderEdit, savePriority, onCourierChange, renderKanban, renderFmsSheet, renderRefund, clearCache };
+  window.App = { boot, doLogin, doLogout, refresh, setView, toggleSidebar, toggleCollapse, toggleTheme, globalSearch, openDetail, closeDetail, doStage, doDecision: doStage, saveCourier, saveOrderEdit, savePriority, onCourierChange, renderKanban, renderFmsSheet, renderRefund, clearCache, clearKanbanFilters };
   document.addEventListener('DOMContentLoaded', function () { initTheme(); boot(); });
 })();
