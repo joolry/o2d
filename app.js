@@ -475,19 +475,34 @@
   }
 
 
-  // ── Global serial write queue (prevents GAS overload) ───────────────────
-  const _pendingOrders = new Set();
-  let _writeChain = Promise.resolve();
-  let _writeCount = 0;
-  function queueWrite(orderId, fn) {
-    const p = _writeChain.then(async () => {
-      // Small gap between writes so GAS/Sheets don't choke
-      if (_writeCount > 0) await new Promise(r => setTimeout(r, 800));
-      _writeCount++;
-      return fn();
-    }).catch(() => {});
-    _writeChain = p;
-    return p;
+  // ── Batch collector (sends many moves in one RPC) ───────────────────────
+  let _batch = [];
+  let _batchTimer = null;
+  function flushBatch() {
+    if (!_batch.length) return;
+    const moves = _batch.slice();
+    _batch = [];
+    rpc('batchRecordStageEvents', [moves], 120000).then(res => {
+      if (res && res.success) {
+        toast('Saved ' + (res.ok || moves.length) + ' moves', 'ok');
+      } else {
+        toast('Batch save failed — will retry', 'warn');
+        // Re-queue for retry
+        _batch = moves.concat(_batch);
+        setTimeout(flushBatch, 8000);
+      }
+    }).catch(() => {
+      toast('Batch save error — will retry', 'warn');
+      _batch = moves.concat(_batch);
+      setTimeout(flushBatch, 8000);
+    });
+  }
+  function queueMove(orderId, toStage, decision, notes) {
+    _batch.push({ orderId, toStage, decision: decision || '', notes: notes || '' });
+    clearTimeout(_batchTimer);
+    // Flush after 1.2s of quiet, or immediately if 10+ pending
+    if (_batch.length >= 10) flushBatch();
+    else _batchTimer = setTimeout(flushBatch, 1200);
   }
 
   function promptInput(title, placeholder, msg, options) {
@@ -572,48 +587,9 @@
     if (state.selected === orderId) closeDetail();
     renderCurrentView();
 
-    // Queue the write so rapid clicks don't race
-    _pendingOrders.add(orderId);
-    queueWrite(orderId, async () => {
-      let attempts = 0, res = null, lastErr = null;
-      while (attempts < 3) {
-        attempts++;
-        try {
-          // Longer timeout for slow GAS
-          res = await rpc('recordStageEvent', [orderId, toStage, decision || '', notes, ''], 90000);
-          if (res && res.success) break;
-          lastErr = (res && res.error) || 'failed';
-        } catch (e) {
-          lastErr = e && e.message ? e.message : 'network';
-          res = null;
-        }
-        if (attempts < 3) await new Promise(r => setTimeout(r, 1500 * attempts));
-      }
-      try {
-        if (res && res.success) {
-          if (extra && (toStage === 'DISPATCH' || toStage === 'TRACKING_UPDATE')) {
-            const m = notes.match(/Courier: ([^·|]+)/);
-            const a = notes.match(/AWB: ([^·|]+)/);
-            if (m || a) await rpc('updateCourier', [orderId, m ? m[1].trim() : '', a ? a[1].trim() : '', 'No'], 60000).catch(()=>{});
-          }
-          toast('Saved: ' + stageLabel(toStage), 'ok');
-        } else {
-          // Keep optimistic update — don't auto-revert
-          // Mark as unsaved so user knows
-          if (order) order._unsaved = true;
-          renderCurrentView();
-          toast('Save failed (will retry later): ' + (lastErr || 'timeout'), 'warn');
-          // Schedule a background retry in 10s
-          setTimeout(() => {
-            rpc('recordStageEvent', [orderId, toStage, decision || '', notes, ''], 60000).then(r => {
-              if (r && r.success && order) { order._unsaved = false; toast('Saved: ' + stageLabel(toStage), 'ok'); }
-            }).catch(()=>{});
-          }, 10000);
-        }
-      } finally {
-        _pendingOrders.delete(orderId);
-      }
-    });
+    // Queue for batch save (many orders → one RPC)
+    queueMove(orderId, toStage, decision, notes);
+    toast('Queued ' + _batch.length, 'ok');
   }
 
   async function savePriority() {
