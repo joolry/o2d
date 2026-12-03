@@ -377,7 +377,7 @@
 
   function renderFmsSheet() {
     const filter = ($('#fms-filter') && $('#fms-filter').value) || 'open', q = ($('#fms-search') && $('#fms-search').value) || '', stage = ($('#fms-stage') && $('#fms-stage').value) || '', city = ($('#fms-city') && $('#fms-city').value) || '', courier = ($('#fms-courier') && $('#fms-courier').value) || '', payment = ($('#fms-payment') && $('#fms-payment').value) || '';
-    let list = filteredOrders(filter, q, stage);
+    let list = filteredOrders({filter, search: q, stage});
     if (city) list = list.filter(o => String(o.city || '').toLowerCase() === city.toLowerCase());
     if (courier) list = list.filter(o => String(o.courier || '').toLowerCase().indexOf(courier.toLowerCase()) !== -1);
     if (payment) list = list.filter(o => String(o.paymentMode || '').toLowerCase() === payment.toLowerCase());
@@ -492,47 +492,21 @@
   }
 
 
-  // ── Batch collector (sends many moves in one RPC) ───────────────────────
-  let _batch = [];
-  let _batchTimer = null;
-  function flushBatch() {
-    if (!_batch.length) return;
-    const moves = _batch.slice();
-    _batch = [];
-    rpc('batchRecordStageEvents', [moves], 120000).then(res => {
-      if (res && res.success) {
-        toast('Saved ' + (res.ok || moves.length) + ' moves', 'ok');
-      } else {
-        const err = (res && res.error) || 'unknown';
-        console.error('Batch failed:', err, res);
-        toast('Batch failed: ' + err + ' — trying one-by-one', 'warn');
-        // Fallback: save individually
-        moves.forEach((m, i) => {
-          setTimeout(() => {
-            rpc('recordStageEvent', [m.orderId, m.toStage, m.decision || '', m.notes || '', ''], 60000)
-              .then(r => { if (r && r.success) toast('Saved ' + m.orderId, 'ok'); })
-              .catch(() => {});
-          }, i * 1500);
-        });
-      }
-    }).catch(e => {
-      console.error('Batch error:', e);
-      toast('Batch error — trying one-by-one', 'warn');
-      moves.forEach((m, i) => {
-        setTimeout(() => {
-          rpc('recordStageEvent', [m.orderId, m.toStage, m.decision || '', m.notes || '', ''], 60000)
-            .then(r => { if (r && r.success) toast('Saved ' + m.orderId, 'ok'); })
-            .catch(() => {});
-        }, i * 1500);
-      });
-    });
+  // ── Silent serial save queue ────────────────────────────────────────────
+  const _saveQueue = [];
+  let _saving = false;
+  function processQueue() {
+    if (_saving || !_saveQueue.length) return;
+    _saving = true;
+    const m = _saveQueue.shift();
+    rpc('recordStageEvent', [m.orderId, m.toStage, m.decision || '', m.notes || '', ''], 90000)
+      .then(res => { if (!res || !res.success) setTimeout(() => rpc('recordStageEvent', [m.orderId, m.toStage, m.decision || '', m.notes || '', ''], 60000).catch(()=>{}), 4000); })
+      .catch(() => { setTimeout(() => rpc('recordStageEvent', [m.orderId, m.toStage, m.decision || '', m.notes || '', ''], 60000).catch(()=>{}), 4000); })
+      .finally(() => { _saving = false; setTimeout(processQueue, 500); });
   }
   function queueMove(orderId, toStage, decision, notes) {
-    _batch.push({ orderId, toStage, decision: decision || '', notes: notes || '' });
-    clearTimeout(_batchTimer);
-    // Flush after 1.2s of quiet, or immediately if 10+ pending
-    if (_batch.length >= 10) flushBatch();
-    else _batchTimer = setTimeout(flushBatch, 1200);
+    _saveQueue.push({ orderId, toStage, decision, notes });
+    processQueue();
   }
 
   function promptInput(title, placeholder, msg, options) {
@@ -613,13 +587,13 @@
       const card = document.querySelector(`[data-oid="${orderId}"]`);
       if (card) card.classList.add('moving');
     }
-    toast('Moved to ' + stageLabel(toStage) + ' · saving…', 'ok');
+    toast('Moved to ' + stageLabel(toStage), 'ok');
     if (state.selected === orderId) closeDetail();
     renderCurrentView();
 
     // Queue for batch save (many orders → one RPC)
     queueMove(orderId, toStage, decision, notes);
-    toast('Queued ' + _batch.length, 'ok');
+    
   }
 
   async function savePriority() {
