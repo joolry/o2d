@@ -1181,11 +1181,65 @@ button, input, select, textarea { font-family: inherit; }
 
 /* Make global-loading full screen overlay when processing */
 .global-loading {
-  position: fixed !important;
-  inset: 0 !important;
-  background: rgba(0,0,0,0.4) !important;
-  z-index: 150 !important;
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--surface);
+  color: var(--text);
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+  z-index: 100;
   display: none;
   align-items: center;
-  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.global-loading::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+.app-shell.app-enter {
+  animation: appFadeIn 0.5s ease;
+}
+@keyframes appFadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.kanban-card.moving {
+  animation: cardPop 0.35s ease;
+}
+@keyframes cardPop {
+  0% { transform: scale(0.96); opacity: 0.7; }
+  50% { transform: scale(1.02); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* Journey buttons more prominent */
+.j-actions .btn {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.j-actions .btn:active {
+  transform: scale(0.96);
+}
+
+/* ── Journey action buttons ──────────────────────────────────── */
+.j-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.j-actions .btn {
+  font-size: 12px;
+  padding: 6px 10px;
 }
