@@ -15,30 +15,30 @@
   // Decision-based flow matching the diagram
   const DECISION_FLOW = {
     STOCK_CHECK: [
-      { to: 'READY_PACKING', label: 'YES — Stock Available', decision: 'Available', class: 'primary' },
+      { to: 'READY_PACKING', label: 'YES — Stock Available', decision: 'Available', class: 'ok' },
       { to: 'VENDOR_CONTACT', label: 'NO — Contact Vendor', decision: 'Not Available', class: 'warn' },
-      { to: 'DELAYED', label: 'Partial Stock', decision: 'Partial', class: '' }
+      { to: 'DELAYED', label: 'Partial Stock', decision: 'Partial', class: 'info' }
     ],
     VENDOR_CONTACT: [
-      { to: 'VENDOR_ARRANGE', label: 'Within 1 Week', decision: 'Within_1_Week', class: 'primary' },
+      { to: 'VENDOR_ARRANGE', label: 'Within 1 Week', decision: 'Within_1_Week', class: 'ok' },
       { to: 'DELAYED', label: 'More than 1 Week', decision: 'More_Than_1_Week', class: 'warn' },
       { to: 'CLIENT_DECISION', label: 'Unavailable', decision: 'Unavailable', class: 'danger' },
-      { to: 'VENDOR_FOLLOWUP', label: 'Need Follow-up', decision: 'Need_Followup', class: '' }
+      { to: 'VENDOR_FOLLOWUP', label: 'Need Follow-up', decision: 'Need_Followup', class: 'info' }
     ],
     VENDOR_ARRANGE: [
-      { to: 'READY_PACKING', label: 'Arranged', decision: 'Arranged', class: 'primary' },
+      { to: 'READY_PACKING', label: 'Arranged', decision: 'Arranged', class: 'ok' },
       { to: 'VENDOR_FOLLOWUP', label: 'Pending', decision: 'Pending', class: 'warn' },
       { to: 'CLIENT_DECISION', label: 'Cannot Arrange', decision: 'Cannot_Arrange', class: 'danger' }
     ],
     VENDOR_FOLLOWUP: [
-      { to: 'READY_PACKING', label: 'YES — Received', decision: 'Received', class: 'primary' },
+      { to: 'READY_PACKING', label: 'YES — Received', decision: 'Received', class: 'ok' },
       { to: 'VENDOR_FOLLOWUP', label: 'NO — Continue', decision: 'Not_Received', class: 'warn' },
       { to: 'CLIENT_DECISION', label: 'Still Unavailable', decision: 'Still_Unavailable', class: 'danger' }
     ],
     CLIENT_DECISION: [
-      { to: 'READY_PACKING', label: 'Similar Option', decision: 'Similar_Product', class: 'primary' },
+      { to: 'READY_PACKING', label: 'Similar Option', decision: 'Similar_Product', class: 'ok' },
       { to: 'REFUND_PROCESS', label: 'Refund', decision: 'Refund', class: 'danger' },
-      { to: 'VENDOR_FOLLOWUP', label: 'Wait', decision: 'Wait', class: '' },
+      { to: 'VENDOR_FOLLOWUP', label: 'Wait', decision: 'Wait', class: 'info' },
       { to: 'DELAYED', label: 'Need More Time', decision: 'Need_Time', class: 'warn' }
     ],
     DELAYED: [
@@ -46,13 +46,13 @@
       { to: 'VENDOR_FOLLOWUP', label: 'Follow-up Vendor', decision: 'Follow_Vendor', class: '' }
     ],
     READY_PACKING: [
-      { to: 'PACKING', label: 'Start Packing', decision: '', class: 'primary' }
+      { to: 'PACKING', label: 'Start Packing', decision: '', class: 'ok' }
     ],
     PACKING: [
-      { to: 'DISPATCH', label: 'Packed → Dispatch', decision: '', class: 'primary' }
+      { to: 'DISPATCH', label: 'Packed → Dispatch', decision: '', class: 'info' }
     ],
     DISPATCH: [
-      { to: 'TRACKING_UPDATE', label: 'Dispatched → Update Tracking', decision: '', class: 'primary' }
+      { to: 'TRACKING_UPDATE', label: 'Dispatched → Update Tracking', decision: '', class: 'warn' }
     ],
     TRACKING_UPDATE: [
       { to: 'DISPATCHED', label: 'Tracking Updated → Complete', decision: '', class: 'ok' }
@@ -369,10 +369,10 @@
     const res = await rpc('getOrderDetail', [orderId]);
     if (!res || !res.success) { toast((res && res.error) || 'Failed to load', 'error'); return; }
     const o = res.order || {};
-    const info = $('#d-info'); if (info) { const overdue = isOverdue(o); info.innerHTML = `<div class="info-item"><label>Client</label><div>${esc(o.clientName || '—')}</div></div><div class="info-item"><label>Phone</label><div>${esc(o.phone || '—')}</div></div><div class="info-item"><label>City</label><div>${esc(o.city || '—')}</div></div><div class="info-item"><label>Value</label><div>${o.orderValue ? '₹' + Number(o.orderValue).toLocaleString('en-IN') : '—'}</div></div><div class="info-item"><label>Stage</label><div>${esc(stageLabel(o.currentStage || 'STOCK_CHECK'))}</div></div><div class="info-item"><label>Status</label><div>${esc(o.overallStatus || '—')}</div></div><div class="info-item"><label>Next Due</label><div${overdue ? ' class="late"' : ''}>${o.nextActionDue ? shortDate(o.nextActionDue) : '—'}</div></div><div class="info-item"><label>Delay</label><div${delayVal(o) > 0 ? ' class="late"' : ''}>${delayVal(o) > 0 ? '+' + delayVal(o).toFixed(0) + 'h' : 'On time'}</div></div><div class="info-item wide"><label>Address</label><div>${esc(o.address || '—')}</div></div>`; }
+    const info = $('#d-info'); if (info) { const overdue = isOverdue(o); info.innerHTML = `<div class="info-item"><label>Client</label><div>${esc(o.clientName || '—')}</div></div><div class="info-item"><label>Phone</label><div>${esc(o.phone || '—')}</div></div><div class="info-item"><label>City</label><div>${esc(o.city || '—')}</div></div><div class="info-item"><label>Value</label><div>${o.orderValue ? '₹' + Number(o.orderValue).toLocaleString('en-IN') : '—'}</div></div><div class="info-item"><label>Stage</label><div>${esc(stageLabel(o.currentStage || 'STOCK_CHECK'))}</div></div><div class="info-item"><label>Status</label><div>${esc(o.overallStatus || '—')}</div></div><div class="info-item"><label>Plan / Expected</label><div>${o.expectedDispatchDate ? shortDate(o.expectedDispatchDate) : (o.stageStartAt ? shortDate(o.stageStartAt) : '—')}</div></div><div class="info-item"><label>Next Due</label><div${overdue ? ' class="late"' : ''}>${o.nextActionDue ? shortDate(o.nextActionDue) : '—'}</div></div><div class="info-item"><label>Late by</label><div${delayVal(o) > 0 ? ' class="late"' : ''}>${delayVal(o) > 0 ? '+' + delayVal(o).toFixed(0) + 'h from plan' : 'On time'}</div></div><div class="info-item wide"><label>Address</label><div>${esc(o.address || '—')}</div></div>`; }
     const priSec = $('#d-priority-section'); if (priSec) { priSec.style.display = (isAdmin() || !isViewer()) ? 'block' : 'none'; const pri = $('#d-priority'); if (pri) pri.value = o.priority || ''; const exp = $('#d-expected'); if (exp) exp.value = (o.expectedDispatchDate || '').slice(0, 10); const intn = $('#d-internal'); if (intn) intn.value = o.internalNotes || ''; }
     const adminEdit = $('#d-admin-edit'); if (adminEdit) { adminEdit.style.display = isAdmin() ? 'block' : 'none'; if (isAdmin()) { if ($('#e-client')) $('#e-client').value = o.clientName || ''; if ($('#e-phone')) $('#e-phone').value = o.phone || ''; if ($('#e-city')) $('#e-city').value = o.city || ''; if ($('#e-value')) $('#e-value').value = o.orderValue || ''; if ($('#e-notes')) $('#e-notes').value = o.notes || ''; if ($('#e-status')) $('#e-status').value = o.overallStatus || ''; } }
-    const itemsBox = $('#d-items'); if (itemsBox) { const items = o.items || []; itemsBox.innerHTML = items.length ? items.map(it => `<div class="item-row"><span>${esc(it.productName || it.sku || '—')}</span><span>×${it.qty || 1}</span><span>${money(it.value)}</span></div>`).join('') : '<div class="empty-hint small">No items</div>'; }
+    const itemsBox = $('#d-items'); if (itemsBox) { const items = o.items || []; itemsBox.innerHTML = items.length ? items.map(it => `<div class="item-row"><div><div>${esc(it.productName || '—')}</div><div class="sku">${esc(it.sku || '')}${it.variant ? ' · ' + esc(it.variant) : ''}</div></div><span>×${it.qty || 1}</span><span>${money(it.value)}</span></div>`).join('') : '<div class="empty-hint small">No items</div>'; }
     const actions = $('#d-boxes'); if (actions) actions.innerHTML = renderActions(o);
     renderOrderJourney(o);
     const timeline = $('#d-timeline'); if (timeline) { const events = o.events || []; timeline.innerHTML = events.length ? events.map(ev => `<div class="tl-item"><div class="tl-time">${shortDate(ev.eventTimestamp)}</div><div class="tl-body"><strong>${esc(ev.fromStage || '—')} → ${esc(ev.toStage || '—')}</strong>${ev.decisionOrOutcome ? `<span class="tl-decision">${esc(ev.decisionOrOutcome)}</span>` : ''}<div class="tl-meta">${esc(ev.doneBy || '')}${ev.notes ? ' · ' + esc(ev.notes) : ''}</div></div></div>`).join('') : '<div class="empty-hint small">No history</div>'; }
@@ -423,6 +423,12 @@
     return p;
   }
 
+  function promptInput(title, placeholder) {
+    return new Promise(resolve => {
+      const val = window.prompt(title + (placeholder ? '\n(' + placeholder + ')' : ''));
+      resolve(val === null ? null : String(val).trim());
+    });
+  }
   async function doStage(orderId, toStage, decision) {
     orderId = orderId || state.selected;
     if (!orderId) { toast('No order selected', 'error'); return; }
@@ -430,7 +436,30 @@
     const order = (state.orders || []).find(o => o.orderId === orderId);
     const fromStage = order ? String(order.currentStage || 'STOCK_CHECK').toUpperCase() : '';
     if (!canDoStage(fromStage)) { toast('You cannot move orders from ' + stageLabel(fromStage), 'error'); return; }
-    const notes = $('#d-notes') ? $('#d-notes').value : '';
+    let notes = $('#d-notes') ? $('#d-notes').value : '';
+    let extra = '';
+
+    // Collect relevant inputs based on decision / target stage
+    if (toStage === 'DISPATCH' || toStage === 'TRACKING_UPDATE' || decision === 'Dispatched') {
+      const courier = await promptInput('Courier name', 'Shree Maruti / Delhivery / Blue Dart');
+      if (courier === null) return;
+      const awb = await promptInput('AWB / Tracking number', 'optional');
+      if (awb === null) return;
+      extra = [courier && ('Courier: ' + courier), awb && ('AWB: ' + awb)].filter(Boolean).join(' | ');
+      notes = [notes, extra].filter(Boolean).join(' · ');
+    } else if (decision === 'Within_1_Week' || decision === 'Arranged' || decision === 'Similar_Product') {
+      const days = await promptInput('Expected in how many days?', 'e.g. 3');
+      if (days === null) return;
+      if (days) { extra = 'Expected in ' + days + ' day(s)'; notes = [notes, extra].filter(Boolean).join(' · '); }
+    } else if (decision === 'More_Than_1_Week' || decision === 'Need_Time' || decision === 'Wait') {
+      const days = await promptInput('How many days more needed?', 'e.g. 10');
+      if (days === null) return;
+      if (days) { extra = 'Need ' + days + ' more day(s)'; notes = [notes, extra].filter(Boolean).join(' · '); }
+    } else if (decision === 'Refund') {
+      const reason = await promptInput('Refund reason (optional)', '');
+      if (reason === null) return;
+      if (reason) notes = [notes, 'Reason: ' + reason].filter(Boolean).join(' · ');
+    }
 
     // Instant optimistic update
     const prevStage = order ? order.currentStage : null;
