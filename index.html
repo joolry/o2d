@@ -170,6 +170,12 @@
       <!-- MY WORK -->
       <section id="view-mywork" class="view" style="display:none">
         <p class="view-hint">Your pending tasks — orders in your allowed stages.</p>
+        <div class="filter-bar">
+          <input id="mywork-search" type="search" placeholder="Search…" oninput="App.renderMyWork()" />
+          <select id="mywork-stage" onchange="App.renderMyWork()"><option value="">All stages</option></select>
+          <select id="mywork-city" onchange="App.renderMyWork()"><option value="">All cities</option></select>
+          <select id="mywork-delay" onchange="App.renderMyWork()"><option value="">Any delay</option><option value="ontime">On time</option><option value="late">Late</option><option value="verylate">Very late (24h+)</option></select>
+        </div>
         <div id="mywork-list" class="work-list"></div>
       </section>
 
@@ -197,18 +203,34 @@
       <!-- DUE -->
       <section id="view-due" class="view" style="display:none">
         <p class="view-hint">Orders with next action overdue.</p>
+        <div class="filter-bar">
+          <input id="due-search" type="search" placeholder="Search…" oninput="App.renderDue()" />
+          <select id="due-stage" onchange="App.renderDue()"><option value="">All stages</option></select>
+          <select id="due-city" onchange="App.renderDue()"><option value="">All cities</option></select>
+        </div>
         <div id="due-list" class="work-list"></div>
       </section>
 
       <!-- LATE -->
       <section id="view-late" class="view" style="display:none">
         <p class="view-hint">Orders with positive office-hour delay.</p>
+        <div class="filter-bar">
+          <input id="late-search" type="search" placeholder="Search…" oninput="App.renderLate()" />
+          <select id="late-stage" onchange="App.renderLate()"><option value="">All stages</option></select>
+          <select id="late-city" onchange="App.renderLate()"><option value="">All cities</option></select>
+          <select id="late-delay" onchange="App.renderLate()"><option value="">Any late</option><option value="late">Late (<24h)</option><option value="verylate">Very late (24h+)</option></select>
+        </div>
         <div id="late-list" class="work-list"></div>
       </section>
 
       <!-- REFUNDS -->
       <section id="view-refund" class="view" style="display:none">
         <p class="view-hint">Orders in refund process or already refunded.</p>
+        <div class="filter-bar">
+          <input id="refund-search" type="search" placeholder="Search…" oninput="App.renderRefund()" />
+          <select id="refund-stage" onchange="App.renderRefund()"><option value="">All stages</option><option value="REFUND_PROCESS">Refund Process</option><option value="REFUNDED">Refunded</option></select>
+          <select id="refund-city" onchange="App.renderRefund()"><option value="">All cities</option></select>
+        </div>
         <div id="refund-list" class="work-list"></div>
       </section>
 
