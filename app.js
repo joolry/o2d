@@ -102,7 +102,19 @@
     });
   }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>').replace(/"/g, '"'); }
-  function delayVal(o) { const d = parseFloat(o.delayOfficeHrs); return isNaN(d) ? 0 : d; }
+  function delayVal(o) {
+    const d = parseFloat(o.delayOfficeHrs);
+    if (!isNaN(d) && d > 0) return d;
+    // Fallback: if nextActionDue is past, calculate hours late
+    if (o.nextActionDue) {
+      try {
+        const due = new Date(String(o.nextActionDue).replace(' ', 'T'));
+        const now = new Date();
+        if (due < now) return Math.round((now - due) / (1000 * 60 * 60));
+      } catch (e) {}
+    }
+    return 0;
+  }
   function fmtDelay(hrs) {
     if (!hrs || hrs <= 0) return 'On time';
     const totalMin = Math.round(hrs * 60);
