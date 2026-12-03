@@ -215,7 +215,12 @@
     if (!silent) setLoading(true);
     try {
       const [ordRes, bootRes] = await Promise.all([rpc('getOrders', ['all'], 60000), rpc('getBootData', [], 45000)]);
-      if (ordRes && ordRes.success) state.orders = ordRes.orders || [];
+      if (ordRes && ordRes.success) {
+        const fresh = ordRes.orders || [];
+        // Preserve optimistic stages that haven't been confirmed yet
+        fresh.forEach(o => { if (_pendingStages[o.orderId]) o.currentStage = _pendingStages[o.orderId]; });
+        state.orders = fresh;
+      }
       else toast((ordRes && ordRes.error) || 'Load failed', 'error');
       if (bootRes && bootRes.success) { state.stages = bootRes.stages || []; state.users = bootRes.users || state.users || []; if (bootRes.user) { state.user = Object.assign({}, state.user, bootRes.user); state.allowedStages = bootRes.user.allowedStages || state.allowedStages || []; } }
       if (!state.stages || !state.stages.length) { const st = await rpc('getStages', []); if (st && st.success && st.stages && st.stages.length) state.stages = st.stages; }
@@ -494,17 +499,19 @@
 
   // ── Silent serial save queue ────────────────────────────────────────────
   const _saveQueue = [];
+  const _pendingStages = {}; // orderId -> target stage (preserve on refresh)
   let _saving = false;
   function processQueue() {
     if (_saving || !_saveQueue.length) return;
     _saving = true;
     const m = _saveQueue.shift();
     rpc('recordStageEvent', [m.orderId, m.toStage, m.decision || '', m.notes || '', ''], 90000)
-      .then(res => { if (!res || !res.success) setTimeout(() => rpc('recordStageEvent', [m.orderId, m.toStage, m.decision || '', m.notes || '', ''], 60000).catch(()=>{}), 4000); })
+      .then(res => { if (res && res.success) delete _pendingStages[m.orderId]; else setTimeout(() => rpc('recordStageEvent', [m.orderId, m.toStage, m.decision || '', m.notes || '', ''], 60000).then(r => { if (r && r.success) delete _pendingStages[m.orderId]; }).catch(()=>{}), 4000); })
       .catch(() => { setTimeout(() => rpc('recordStageEvent', [m.orderId, m.toStage, m.decision || '', m.notes || '', ''], 60000).catch(()=>{}), 4000); })
       .finally(() => { _saving = false; setTimeout(processQueue, 500); });
   }
   function queueMove(orderId, toStage, decision, notes) {
+    _pendingStages[orderId] = toStage;
     _saveQueue.push({ orderId, toStage, decision, notes });
     processQueue();
   }
