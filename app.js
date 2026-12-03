@@ -486,15 +486,28 @@
       if (res && res.success) {
         toast('Saved ' + (res.ok || moves.length) + ' moves', 'ok');
       } else {
-        toast('Batch save failed — will retry', 'warn');
-        // Re-queue for retry
-        _batch = moves.concat(_batch);
-        setTimeout(flushBatch, 8000);
+        const err = (res && res.error) || 'unknown';
+        console.error('Batch failed:', err, res);
+        toast('Batch failed: ' + err + ' — trying one-by-one', 'warn');
+        // Fallback: save individually
+        moves.forEach((m, i) => {
+          setTimeout(() => {
+            rpc('recordStageEvent', [m.orderId, m.toStage, m.decision || '', m.notes || '', ''], 60000)
+              .then(r => { if (r && r.success) toast('Saved ' + m.orderId, 'ok'); })
+              .catch(() => {});
+          }, i * 1500);
+        });
       }
-    }).catch(() => {
-      toast('Batch save error — will retry', 'warn');
-      _batch = moves.concat(_batch);
-      setTimeout(flushBatch, 8000);
+    }).catch(e => {
+      console.error('Batch error:', e);
+      toast('Batch error — trying one-by-one', 'warn');
+      moves.forEach((m, i) => {
+        setTimeout(() => {
+          rpc('recordStageEvent', [m.orderId, m.toStage, m.decision || '', m.notes || '', ''], 60000)
+            .then(r => { if (r && r.success) toast('Saved ' + m.orderId, 'ok'); })
+            .catch(() => {});
+        }, i * 1500);
+      });
     });
   }
   function queueMove(orderId, toStage, decision, notes) {
