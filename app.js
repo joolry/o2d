@@ -388,11 +388,14 @@
       const items = o.items || [];
       if (!items.length) itemsBox.innerHTML = '<div class="empty-hint small">No items</div>';
       else {
-        const total = items.reduce((s, it) => { const r = it.value || it.itemValue || it.Item_Value_INR || 0; return s + (Number(String(r).replace(/[^0-9.]/g, '')) || 0); }, 0);
+        const total = items.reduce((s, it) => { let v = Number(String(it.value || it.itemValue || it.Item_Value_INR || 0).replace(/[^0-9.]/g,'')) || 0; if (!v && it.variant && /^[0-9,]+$/.test(String(it.variant).replace(/\s/g,''))) v = Number(String(it.variant).replace(/[^0-9]/g,'')); return s + v; }, 0);
         itemsBox.innerHTML = `<table class="items-table"><thead><tr><th>Product</th><th>SKU</th><th>Variant</th><th>Qty</th><th>Value</th></tr></thead><tbody>${items.map(it => {
-          const raw = it.value || it.itemValue || it.Item_Value_INR || it.item_value_inr || 0;
-          const val = Number(String(raw).replace(/[^0-9.]/g, '')) || 0;
-          return `<tr><td class="item-name">${esc(it.productName || '—')}</td><td>${esc(it.sku || '—')}</td><td>${esc(it.variant || '—')}</td><td class="qty">${it.qty || 1}</td><td class="val">${val ? money(val) : '—'}</td></tr>`;
+          let val = Number(String(it.value || it.itemValue || it.Item_Value_INR || 0).replace(/[^0-9.]/g, '')) || 0;
+          let variant = String(it.variant || '');
+          let sku = String(it.sku || '');
+          if (!val && /^[0-9,]+$/.test(variant.replace(/\s/g,''))) { val = Number(variant.replace(/[^0-9]/g,'')); variant = ''; }
+          if (!val && /^[0-9,]+$/.test(sku.replace(/\s/g,'')) && Number(sku.replace(/[^0-9]/g,'')) > 100) { val = Number(sku.replace(/[^0-9]/g,'')); sku = ''; }
+          return `<tr><td class="item-name">${esc(it.productName || '—')}</td><td>${esc(sku || '—')}</td><td>${esc(variant || '—')}</td><td class="qty">${it.qty || 1}</td><td class="val">${val ? money(val) : '—'}</td></tr>`;
         }).join('')}</tbody><tfoot><tr><td colspan="4">Total</td><td>${money(total)}</td></tr></tfoot></table>`;
       }
     }
@@ -401,11 +404,18 @@
     const timeline = $('#d-timeline'); if (timeline) {
       const events = o.events || [];
       const nameOf = (email) => {
-        const e = String(email||'').toLowerCase();
-        const u = (state.users || []).find(x => String(x.username||'').toLowerCase() === e);
+        const e = String(email || '').toLowerCase().trim();
+        if (!e) return '—';
+        // Prefer current logged-in user name if it matches
+        if (state.user && String(state.user.username||'').toLowerCase() === e && state.user.name) return state.user.name;
+        const users = state.users || [];
+        let u = users.find(x => String(x.username||'').toLowerCase() === e);
+        if (!u) u = users.find(x => String(x.name||'').toLowerCase() === e);
+        if (!u && e.includes('@')) u = users.find(x => String(x.username||'').toLowerCase().startsWith(e.split('@')[0]));
         if (u && u.name) return u.name;
-        if (e.includes('@')) return e.split('@')[0].replace(/[._]/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
-        return e || '—';
+        // Clean fallback
+        if (e.includes('@')) return e.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        return e;
       };
       timeline.innerHTML = events.length ? events.map(ev => {
         const ts = ev.eventTimestamp ? String(ev.eventTimestamp).replace('T',' ') : '—';
@@ -450,12 +460,14 @@
       const stageDecisions = (isCurrent && canDoStage(code)) ? (DECISION_FLOW[code] || []) : [];
       const btnsHtml = stageDecisions.length ? '<div class="j-actions">' + stageDecisions.map(d => `<button class="btn ${d.class || ''}" style="font-size:12px;padding:7px 12px;margin:3px" onclick="App.doStage(null,'${d.to}','${d.decision}')">${esc(d.label)}</button>`).join('') + '</div>' : '';
       const who = lastEvent ? (function(){
-        const email = String(lastEvent.doneBy||'').toLowerCase();
-        const u = (state.users||[]).find(x => String(x.username||'').toLowerCase()===email);
+        const e = String(lastEvent.doneBy||'').toLowerCase().trim();
+        if (state.user && String(state.user.username||'').toLowerCase()===e && state.user.name) return state.user.name;
+        const users = state.users || [];
+        let u = users.find(x => String(x.username||'').toLowerCase()===e);
+        if (!u && e.includes('@')) u = users.find(x => String(x.username||'').toLowerCase().startsWith(e.split('@')[0]));
         if (u && u.name) return u.name;
-        // fallback: clean email to readable
-        if (email.includes('@')) return email.split('@')[0].replace(/[._]/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
-        return email || '—';
+        if (e.includes('@')) return e.split('@')[0].replace(/[._]/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+        return e || '—';
       })() : '';
       html += `<div class="journey-item ${statusClass}"><div class="j-num">${idx + 1}</div><div class="j-body"><div class="j-title"><strong>${esc(st.stageName || code)}</strong><span class="j-badge ${statusClass}">${statusText}</span></div><div class="j-meta">${esc(st.defaultOwner || '—')} · TAT: ${st.tatOfficeHours || st.tatOfficeDays || '—'}h${isCurrent ? ` · Due: ${nextDue}` : ''}</div>${lastEvent ? `<div class="j-actual">${esc(String(lastEvent.eventTimestamp||'').replace('T',' '))} · ${esc(who)}</div>` : ''}${lastEvent && lastEvent.notes ? `<div class="j-note">${esc(lastEvent.notes)}</div>` : ''}${btnsHtml}</div></div>`;
     });
