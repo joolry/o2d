@@ -103,6 +103,13 @@
   }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>').replace(/"/g, '"'); }
   function delayVal(o) { const d = parseFloat(o.delayOfficeHrs); return isNaN(d) ? 0 : d; }
+  function fmtDelay(hrs) {
+    if (!hrs || hrs <= 0) return 'On time';
+    const d = Math.floor(hrs / 24), h = Math.round(hrs % 24);
+    if (d > 0 && h > 0) return d + 'd ' + h + 'h late';
+    if (d > 0) return d + ' day' + (d > 1 ? 's' : '') + ' late';
+    return Math.round(hrs) + 'h late';
+  }
   function shortDate(s) { if (!s) return '—'; const t = String(s).replace('T', ' '); return t.length > 16 ? t.slice(5, 16) : t.slice(0, 16); }
   function isOverdue(o) { if (!o.nextActionDue) return false; try { return new Date(String(o.nextActionDue).replace(' ', 'T')) < new Date(); } catch (e) { return false; } }
   function orderNeedsMyAction(o) { if (!isOpen(o) || isViewer()) return false; return canDoStage(String(o.currentStage || 'STOCK_CHECK').toUpperCase()) && !isTerminal(o.currentStage); }
@@ -205,7 +212,7 @@
       const [ordRes, bootRes] = await Promise.all([rpc('getOrders', ['all'], 60000), rpc('getBootData', [], 45000)]);
       if (ordRes && ordRes.success) state.orders = ordRes.orders || [];
       else toast((ordRes && ordRes.error) || 'Load failed', 'error');
-      if (bootRes && bootRes.success) { state.stages = bootRes.stages || []; if (bootRes.user) { state.user = Object.assign({}, state.user, bootRes.user); state.allowedStages = bootRes.user.allowedStages || state.allowedStages || []; } }
+      if (bootRes && bootRes.success) { state.stages = bootRes.stages || []; state.users = bootRes.users || state.users || []; if (bootRes.user) { state.user = Object.assign({}, state.user, bootRes.user); state.allowedStages = bootRes.user.allowedStages || state.allowedStages || []; } }
       if (!state.stages || !state.stages.length) { const st = await rpc('getStages', []); if (st && st.success && st.stages && st.stages.length) state.stages = st.stages; }
       applyNavAccess(); renderAll();
       hideLoadingOverlay();
@@ -369,13 +376,31 @@
     const res = await rpc('getOrderDetail', [orderId]);
     if (!res || !res.success) { toast((res && res.error) || 'Failed to load', 'error'); return; }
     const o = res.order || {};
-    const info = $('#d-info'); if (info) { const overdue = isOverdue(o); info.innerHTML = `<div class="info-item"><label>Client</label><div>${esc(o.clientName || '—')}</div></div><div class="info-item"><label>Phone</label><div>${esc(o.phone || '—')}</div></div><div class="info-item"><label>City</label><div>${esc(o.city || '—')}</div></div><div class="info-item"><label>Value</label><div>${o.orderValue ? '₹' + Number(o.orderValue).toLocaleString('en-IN') : '—'}</div></div><div class="info-item"><label>Stage</label><div>${esc(stageLabel(o.currentStage || 'STOCK_CHECK'))}</div></div><div class="info-item"><label>Status</label><div>${esc(o.overallStatus || '—')}</div></div><div class="info-item"><label>Plan / Expected</label><div>${o.expectedDispatchDate ? shortDate(o.expectedDispatchDate) : (o.stageStartAt ? shortDate(o.stageStartAt) : '—')}</div></div><div class="info-item"><label>Next Due</label><div${overdue ? ' class="late"' : ''}>${o.nextActionDue ? shortDate(o.nextActionDue) : '—'}</div></div><div class="info-item"><label>Late by</label><div${delayVal(o) > 0 ? ' class="late"' : ''}>${delayVal(o) > 0 ? '+' + delayVal(o).toFixed(0) + 'h from plan' : 'On time'}</div></div><div class="info-item wide"><label>Address</label><div>${esc(o.address || '—')}</div></div>`; }
+    const info = $('#d-info'); if (info) { const overdue = isOverdue(o); info.innerHTML = `<div class="info-item"><label>Client</label><div>${esc(o.clientName || '—')}</div></div><div class="info-item"><label>Phone</label><div>${esc(o.phone || '—')}</div></div><div class="info-item"><label>City</label><div>${esc(o.city || '—')}</div></div><div class="info-item"><label>Value</label><div>${o.orderValue ? '₹' + Number(o.orderValue).toLocaleString('en-IN') : '—'}</div></div><div class="info-item"><label>Stage</label><div>${esc(stageLabel(o.currentStage || 'STOCK_CHECK'))}</div></div><div class="info-item"><label>Status</label><div>${esc(o.overallStatus || '—')}</div></div><div class="info-item"><label>Plan / Expected</label><div>${o.expectedDispatchDate ? shortDate(o.expectedDispatchDate) : (o.stageStartAt ? shortDate(o.stageStartAt) : '—')}</div></div><div class="info-item"><label>Next Due</label><div${overdue ? ' class="late"' : ''}>${o.nextActionDue ? shortDate(o.nextActionDue) : '—'}</div></div><div class="info-item"><label>Late by</label><div${delayVal(o) > 0 ? ' class="late"' : ''}>${fmtDelay(delayVal(o))}</div></div><div class="info-item wide"><label>Address</label><div>${esc(o.address || '—')}</div></div>`; }
     const priSec = $('#d-priority-section'); if (priSec) { priSec.style.display = (isAdmin() || !isViewer()) ? 'block' : 'none'; const pri = $('#d-priority'); if (pri) pri.value = o.priority || ''; const exp = $('#d-expected'); if (exp) exp.value = (o.expectedDispatchDate || '').slice(0, 10); const intn = $('#d-internal'); if (intn) intn.value = o.internalNotes || ''; }
     const adminEdit = $('#d-admin-edit'); if (adminEdit) { adminEdit.style.display = isAdmin() ? 'block' : 'none'; if (isAdmin()) { if ($('#e-client')) $('#e-client').value = o.clientName || ''; if ($('#e-phone')) $('#e-phone').value = o.phone || ''; if ($('#e-city')) $('#e-city').value = o.city || ''; if ($('#e-value')) $('#e-value').value = o.orderValue || ''; if ($('#e-notes')) $('#e-notes').value = o.notes || ''; if ($('#e-status')) $('#e-status').value = o.overallStatus || ''; } }
-    const itemsBox = $('#d-items'); if (itemsBox) { const items = o.items || []; itemsBox.innerHTML = items.length ? items.map(it => `<div class="item-row"><div><div>${esc(it.productName || '—')}</div><div class="sku">${esc(it.sku || '')}${it.variant ? ' · ' + esc(it.variant) : ''}</div></div><span>×${it.qty || 1}</span><span>${money(it.value)}</span></div>`).join('') : '<div class="empty-hint small">No items</div>'; }
+    const itemsBox = $('#d-items'); if (itemsBox) {
+      const items = o.items || [];
+      if (!items.length) itemsBox.innerHTML = '<div class="empty-hint small">No items</div>';
+      else {
+        const total = items.reduce((s, it) => s + (Number(it.value) || 0), 0);
+        itemsBox.innerHTML = `<table class="items-table"><thead><tr><th>Product</th><th>SKU</th><th>Variant</th><th>Qty</th><th>Value</th></tr></thead><tbody>${items.map(it => `<tr><td>${esc(it.productName || '—')}</td><td>${esc(it.sku || '—')}</td><td>${esc(it.variant || '—')}</td><td>${it.qty || 1}</td><td>${money(it.value)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="4">Total</td><td>${money(total)}</td></tr></tfoot></table>`;
+      }
+    }
     const actions = $('#d-boxes'); if (actions) actions.innerHTML = renderActions(o);
     renderOrderJourney(o);
-    const timeline = $('#d-timeline'); if (timeline) { const events = o.events || []; timeline.innerHTML = events.length ? events.map(ev => `<div class="tl-item"><div class="tl-time">${shortDate(ev.eventTimestamp)}</div><div class="tl-body"><strong>${esc(ev.fromStage || '—')} → ${esc(ev.toStage || '—')}</strong>${ev.decisionOrOutcome ? `<span class="tl-decision">${esc(ev.decisionOrOutcome)}</span>` : ''}<div class="tl-meta">${esc(ev.doneBy || '')}${ev.notes ? ' · ' + esc(ev.notes) : ''}</div></div></div>`).join('') : '<div class="empty-hint small">No history</div>'; }
+    const timeline = $('#d-timeline'); if (timeline) {
+      const events = o.events || [];
+      const nameOf = (email) => {
+        const u = (state.users || []).find(x => String(x.username||'').toLowerCase() === String(email||'').toLowerCase());
+        return u ? (u.name || email) : (email || '—');
+      };
+      timeline.innerHTML = events.length ? events.map(ev => {
+        const ts = ev.eventTimestamp ? String(ev.eventTimestamp).replace('T',' ') : '—';
+        const who = nameOf(ev.doneBy);
+        return `<div class="tl-item"><div class="tl-time">${esc(ts)}</div><div class="tl-body"><strong>${esc(stageLabel(ev.fromStage) || '—')} → ${esc(stageLabel(ev.toStage) || '—')}</strong>${ev.decisionOrOutcome ? `<span class="tl-decision">${esc(ev.decisionOrOutcome)}</span>` : ''}<div class="tl-meta"><span class="tl-who">${esc(who)}</span>${ev.notes ? ' · ' + esc(ev.notes) : ''}</div></div></div>`;
+      }).join('') : '<div class="empty-hint small">No history</div>';
+    }
     if ($('#d-courier')) $('#d-courier').value = o.courier || ''; if ($('#d-awb')) $('#d-awb').value = o.awb || ''; if ($('#d-auto')) $('#d-auto').value = o.courierAutoUpdate || 'No';
   }
 
@@ -408,7 +433,8 @@
       const stageEvents = events.filter(e => String(e.toStage || '').toUpperCase() === code), lastEvent = stageEvents[stageEvents.length - 1];
       const stageDecisions = (isCurrent && canDoStage(code)) ? (DECISION_FLOW[code] || []) : [];
       const btnsHtml = stageDecisions.length ? '<div class="j-actions">' + stageDecisions.map(d => `<button class="btn ${d.class || ''}" style="font-size:12px;padding:7px 12px;margin:3px" onclick="App.doStage(null,'${d.to}','${d.decision}')">${esc(d.label)}</button>`).join('') + '</div>' : '';
-      html += `<div class="journey-item ${statusClass}"><div class="j-num">${idx + 1}</div><div class="j-body"><div class="j-title"><strong>${esc(st.stageName || code)}</strong><span class="j-badge ${statusClass}">${statusText}</span></div><div class="j-meta">${esc(st.defaultOwner || '—')} · Planned: ${st.tatOfficeHours || st.tatOfficeDays || '—'} hrs${isCurrent ? ` · Due: ${nextDue}` : ''}</div>${lastEvent ? `<div class="j-actual">${esc(shortDate(lastEvent.eventTimestamp))} · ${esc(lastEvent.doneBy || '')}</div>` : ''}${lastEvent && lastEvent.notes ? `<div class="j-note">${esc(lastEvent.notes)}</div>` : ''}${btnsHtml}</div></div>`;
+      const who = lastEvent ? (function(){ const u = (state.users||[]).find(x => String(x.username||'').toLowerCase()===String(lastEvent.doneBy||'').toLowerCase()); return u ? u.name : (lastEvent.doneBy||''); })() : '';
+      html += `<div class="journey-item ${statusClass}"><div class="j-num">${idx + 1}</div><div class="j-body"><div class="j-title"><strong>${esc(st.stageName || code)}</strong><span class="j-badge ${statusClass}">${statusText}</span></div><div class="j-meta">${esc(st.defaultOwner || '—')} · TAT: ${st.tatOfficeHours || st.tatOfficeDays || '—'}h${isCurrent ? ` · Due: ${nextDue}` : ''}</div>${lastEvent ? `<div class="j-actual">${esc(String(lastEvent.eventTimestamp||'').replace('T',' '))} · ${esc(who)}</div>` : ''}${lastEvent && lastEvent.notes ? `<div class="j-note">${esc(lastEvent.notes)}</div>` : ''}${btnsHtml}</div></div>`;
     });
     html += '</div>'; container.innerHTML = html;
   }
@@ -423,20 +449,38 @@
     return p;
   }
 
-  function promptInput(title, placeholder, msg) {
+  function promptInput(title, placeholder, msg, options) {
     return new Promise(resolve => {
       const overlay = $('#input-overlay'), titleEl = $('#input-title'), msgEl = $('#input-msg'),
             field = $('#input-field'), okBtn = $('#input-ok'), cancelBtn = $('#input-cancel');
       if (!overlay) { resolve(window.prompt(title) || null); return; }
       if (titleEl) titleEl.textContent = title || 'Input';
       if (msgEl) msgEl.textContent = msg || '';
-      if (field) { field.value = ''; field.placeholder = placeholder || ''; }
+      // If options given, use a select; else text input
+      let inputEl = field;
+      if (options && options.length) {
+        if (field) field.style.display = 'none';
+        let sel = $('#input-select');
+        if (!sel) {
+          sel = document.createElement('select');
+          sel.id = 'input-select';
+          sel.className = 'input-field';
+          field.parentNode.insertBefore(sel, field);
+        }
+        sel.style.display = '';
+        sel.innerHTML = '<option value="">— Select —</option>' + options.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+        inputEl = sel;
+      } else {
+        if (field) { field.style.display = ''; field.value = ''; field.placeholder = placeholder || ''; }
+        const sel = $('#input-select'); if (sel) sel.style.display = 'none';
+        inputEl = field;
+      }
       overlay.style.display = 'flex';
-      setTimeout(() => field && field.focus(), 50);
-      const cleanup = () => { overlay.style.display = 'none'; okBtn.onclick = null; cancelBtn.onclick = null; field.onkeydown = null; };
-      okBtn.onclick = () => { const v = field.value.trim(); cleanup(); resolve(v); };
+      setTimeout(() => inputEl && inputEl.focus(), 50);
+      const cleanup = () => { overlay.style.display = 'none'; okBtn.onclick = null; cancelBtn.onclick = null; if (inputEl) inputEl.onkeydown = null; };
+      okBtn.onclick = () => { const v = (inputEl && inputEl.value || '').trim(); cleanup(); resolve(v); };
       cancelBtn.onclick = () => { cleanup(); resolve(null); };
-      field.onkeydown = (e) => { if (e.key === 'Enter') okBtn.onclick(); if (e.key === 'Escape') cancelBtn.onclick(); };
+      if (inputEl) inputEl.onkeydown = (e) => { if (e.key === 'Enter') okBtn.onclick(); if (e.key === 'Escape') cancelBtn.onclick(); };
     });
   }
   async function doStage(orderId, toStage, decision) {
@@ -451,7 +495,7 @@
 
     // Collect relevant inputs based on decision / target stage
     if (toStage === 'DISPATCH' || toStage === 'TRACKING_UPDATE' || decision === 'Dispatched') {
-      const courier = await promptInput('Courier name', 'Shree Maruti / Delhivery / Blue Dart');
+      const courier = await promptInput('Courier name', '', 'Select courier', ['Shree Maruti', 'Blue Dart Express', 'Delhivery', 'DTDC', 'India Post', 'Other']);
       if (courier === null) return;
       const awb = await promptInput('AWB / Tracking number', 'optional');
       if (awb === null) return;
@@ -492,6 +536,12 @@
     queueWrite(async () => {
       try {
         const res = await rpc('recordStageEvent', [orderId, toStage, decision || '', notes, '']);
+        if (res && res.success && extra && (toStage === 'DISPATCH' || toStage === 'TRACKING_UPDATE')) {
+          // Also write courier/AWB to dedicated columns
+          const m = notes.match(/Courier: ([^·|]+)/);
+          const a = notes.match(/AWB: ([^·|]+)/);
+          if (m || a) await rpc('updateCourier', [orderId, m ? m[1].trim() : '', a ? a[1].trim() : '', 'No']).catch(()=>{});
+        }
         if (!res || !res.success) {
           if (order && prevStage) order.currentStage = prevStage;
           renderCurrentView();
