@@ -298,7 +298,7 @@
         const delay = delayVal(o);
         const due = o.nextActionDue ? shortDate(o.nextActionDue) : '—';
         const plan = o.expectedDispatchDate ? shortDate(o.expectedDispatchDate) : (o.stageStartAt ? shortDate(o.stageStartAt) : '—');
-        const btns = decisions.slice(0, 2).map(d => `<button class="kc-move ${d.class}" onclick="event.stopPropagation();App.doStage('${esc(o.orderId)}','${d.to}','${d.decision}')">${esc(d.label.split('—')[0].trim() || d.label)}</button>`).join('');
+        const btns = decisions.map(d => `<button class="kc-move ${d.class}" onclick="event.stopPropagation();App.doStage('${esc(o.orderId)}','${d.to}','${d.decision}')">${esc(d.label)}</button>`).join('');
         const lateHtml = delay > 0 ? `<div class="kc-late">+${delay.toFixed(0)}h late</div>` : `<div class="kc-ontime">On time</div>`;
         return `<div class="kanban-card ${delay > 0 ? 'late' : ''}" data-oid="${esc(o.orderId)}"><div onclick="App.openDetail('${esc(o.orderId)}')">
           <div class="kc-id">${esc(o.shopifyNo || o.orderId)} <span class="kc-stage-pill">${esc(stageLabel(o.currentStage))}</span></div>
@@ -413,20 +413,30 @@
     html += '</div>'; container.innerHTML = html;
   }
 
+
+  // ── Write queue (prevents race on rapid clicks) ─────────────────────────
+  const _pendingOrders = new Set();
+  let _writeChain = Promise.resolve();
+  function queueWrite(fn) {
+    const p = _writeChain.then(fn).catch(() => {});
+    _writeChain = p;
+    return p;
+  }
+
   async function doStage(orderId, toStage, decision) {
     orderId = orderId || state.selected;
     if (!orderId) { toast('No order selected', 'error'); return; }
+    if (_pendingOrders.has(orderId)) { toast('Please wait — previous move still saving', 'warn'); return; }
     const order = (state.orders || []).find(o => o.orderId === orderId);
     const fromStage = order ? String(order.currentStage || 'STOCK_CHECK').toUpperCase() : '';
     if (!canDoStage(fromStage)) { toast('You cannot move orders from ' + stageLabel(fromStage), 'error'); return; }
     const notes = $('#d-notes') ? $('#d-notes').value : '';
 
-    // Instant optimistic update — WhatsApp speed
+    // Instant optimistic update
     const prevStage = order ? order.currentStage : null;
     if (order) {
       order.currentStage = toStage;
       order.overallStatus = toStage === 'DISPATCHED' ? 'Completed' : toStage === 'REFUNDED' ? 'Refunded' : 'Open';
-      // small visual feedback
       const card = document.querySelector(`[data-oid="${orderId}"]`);
       if (card) card.classList.add('moving');
     }
@@ -434,19 +444,24 @@
     if (state.selected === orderId) closeDetail();
     renderCurrentView();
 
-    // Background sync — no overlay
-    try {
-      const res = await rpc('recordStageEvent', [orderId, toStage, decision || '', notes, '']);
-      if (!res || !res.success) {
+    // Queue the write so rapid clicks don't race
+    _pendingOrders.add(orderId);
+    queueWrite(async () => {
+      try {
+        const res = await rpc('recordStageEvent', [orderId, toStage, decision || '', notes, '']);
+        if (!res || !res.success) {
+          if (order && prevStage) order.currentStage = prevStage;
+          renderCurrentView();
+          toast((res && res.error) || 'Failed — reverted', 'error');
+        }
+      } catch (e) {
         if (order && prevStage) order.currentStage = prevStage;
         renderCurrentView();
-        toast((res && res.error) || 'Failed — reverted', 'error');
+        toast('Network error — reverted', 'error');
+      } finally {
+        _pendingOrders.delete(orderId);
       }
-    } catch (e) {
-      if (order && prevStage) order.currentStage = prevStage;
-      renderCurrentView();
-      toast('Network error — reverted', 'error');
-    }
+    });
   }
 
   async function savePriority() {
