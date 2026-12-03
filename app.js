@@ -554,13 +554,17 @@
     let extra = '';
 
     // Collect relevant inputs based on decision / target stage
-    if (toStage === 'DISPATCH' || toStage === 'TRACKING_UPDATE' || decision === 'Dispatched') {
-      const courier = await promptInput('Courier name', '', 'Select courier', ['Shree Maruti', 'Blue Dart Express', 'Delhivery', 'DTDC', 'India Post', 'Other']);
+    if (toStage === 'DISPATCH') {
+      // Step 8: only courier
+      const courier = await promptInput('Courier name', '', 'Select courier for dispatch', ['Shree Maruti', 'Blue Dart Express', 'Delhivery', 'DTDC', 'India Post', 'Other']);
       if (courier === null) return;
-      const awb = await promptInput('AWB / Tracking number', 'optional');
-      if (awb === null) return;
-      extra = [courier && ('Courier: ' + courier), awb && ('AWB: ' + awb)].filter(Boolean).join(' | ');
+      extra = 'Courier: ' + courier;
       notes = [notes, extra].filter(Boolean).join(' · ');
+    } else if (toStage === 'TRACKING_UPDATE') {
+      // Step 9: only AWB / tracking
+      const awb = await promptInput('AWB / Tracking number', 'Enter tracking ID', 'Tracking number for the shipment');
+      if (awb === null) return;
+      if (awb) { extra = 'AWB: ' + awb; notes = [notes, extra].filter(Boolean).join(' · '); }
     } else if (decision === 'Within_1_Week' || decision === 'Arranged' || decision === 'Similar_Product') {
       const days = await promptInput('Expected in how many days?', 'e.g. 3');
       if (days === null) return;
