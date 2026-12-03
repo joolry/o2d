@@ -126,7 +126,7 @@
         </div>
         <div class="top-actions">
           <div class="top-search-wrap">
-            <input id="global-search" type="search" placeholder="Search orders…" onkeydown="if(event.key==='Enter')App.globalSearch()" />
+            <input id="global-search" type="search" placeholder="Search orders…" oninput="App.globalSearch()" />
           </div>
           <button class="icon-btn" onclick="App.clearCache()" title="Refresh" id="btn-clear-cache" style="font-size:12px;padding:0 10px;width:auto;">Refresh</button>
           <span class="auto-badge" id="auto-badge">● Live</span>
@@ -183,11 +183,11 @@
       <section id="view-kanban" class="view" style="display:none">
         <p class="view-hint">Orders by stage — sequential flow + decision branches.</p>
         <div class="kanban-toolbar">
-          <input id="kanban-search" type="search" placeholder="Search…" oninput="App.renderKanban()" />
+          <input id="kanban-search" type="search" placeholder="Search order, client, phone…" oninput="App.renderKanban()" />
           <select id="kanban-filter" onchange="App.renderKanban()">
             <option value="open">Open</option>
             <option value="mine">My work</option>
-            <option value="late">Late</option>
+            <option value="late">Late only</option>
             <option value="all">All</option>
           </select>
           <select id="kanban-city" onchange="App.renderKanban()">
@@ -196,6 +196,15 @@
           <select id="kanban-courier" onchange="App.renderKanban()">
             <option value="">All couriers</option>
           </select>
+          <select id="kanban-priority" onchange="App.renderKanban()">
+            <option value="">Any priority</option>
+            <option value="High">High</option>
+            <option value="Normal">Normal</option>
+            <option value="Low">Low</option>
+          </select>
+          <label class="date-range">From <input id="kanban-from" type="date" onchange="App.renderKanban()" /></label>
+          <label class="date-range">To <input id="kanban-to" type="date" onchange="App.renderKanban()" /></label>
+          <button class="btn" onclick="App.clearKanbanFilters()">Clear</button>
         </div>
         <div id="kanban-board" class="kanban-board"></div>
       </section>
