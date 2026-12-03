@@ -138,6 +138,16 @@
       <!-- DASHBOARD -->
       <section id="view-dashboard" class="view">
         <div class="greeting" id="greeting"></div>
+        <div class="filter-bar">
+          <input id="dash-search" type="search" placeholder="Search orders…" oninput="App.renderDashboard()" />
+          <select id="dash-stage" onchange="App.renderDashboard()"><option value="">All stages</option></select>
+          <select id="dash-city" onchange="App.renderDashboard()"><option value="">All cities</option></select>
+          <select id="dash-priority" onchange="App.renderDashboard()"><option value="">Any priority</option><option value="Normal">Normal</option><option value="High">High</option><option value="Urgent">Urgent</option></select>
+          <select id="dash-delay" onchange="App.renderDashboard()"><option value="">Any delay</option><option value="ontime">On time</option><option value="late">Late</option><option value="verylate">Very late</option></select>
+          <input id="dash-from" type="date" onchange="App.renderDashboard()" />
+          <input id="dash-to" type="date" onchange="App.renderDashboard()" />
+          <button class="btn" onclick="App.clearDashFilters()">Clear</button>
+        </div>
         <div class="stats-row" id="stats-row"></div>
         <div class="dash-grid">
           <div class="card">
