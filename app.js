@@ -237,11 +237,28 @@
     renderCurrentView();
   }
 
+  function clearDashFilters() {
+    ['dash-search','dash-stage','dash-city','dash-priority','dash-delay','dash-from','dash-to'].forEach(id => { const el = $('#'+id); if (el) el.value = ''; });
+    renderDashboard();
+  }
   function renderDashboard() {
-    const open = (state.orders || []).filter(isOpen), late = open.filter(o => delayVal(o) > 0), mine = open.filter(orderNeedsMyAction), refunded = filteredOrders({filter:'refunded'});
+    const search = ($('#dash-search') && $('#dash-search').value) || '';
+    const stage = ($('#dash-stage') && $('#dash-stage').value) || '';
+    const city = ($('#dash-city') && $('#dash-city').value) || '';
+    const priority = ($('#dash-priority') && $('#dash-priority').value) || '';
+    const delay = ($('#dash-delay') && $('#dash-delay').value) || '';
+    const from = ($('#dash-from') && $('#dash-from').value) || '';
+    const to = ($('#dash-to') && $('#dash-to').value) || '';
+    const base = filteredOrders({search, stage, city, priority, delay});
+    const open = base.filter(isOpen), late = open.filter(o => delayVal(o) > 0), mine = open.filter(orderNeedsMyAction), refunded = filteredOrders({filter:'refunded', search, stage, city});
+    // populate selects
+    const stages = getStages();
+    const stageSel = $('#dash-stage'); if (stageSel && stageSel.options.length <= 1) stages.forEach(s => { const o = document.createElement('option'); o.value = s.stageCode; o.textContent = s.stageName || s.stageCode; stageSel.appendChild(o); });
+    const cities = [...new Set((state.orders||[]).map(o=>o.city).filter(Boolean))].sort();
+    const citySel = $('#dash-city'); if (citySel && citySel.options.length <= 1) cities.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; citySel.appendChild(o); });
     const greeting = $('#greeting'); if (greeting) { const hour = new Date().getHours(); const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'; const name = (state.user && (state.user.name || state.user.username)) || ''; greeting.textContent = hello + (name ? ', ' + name.split(' ')[0] : '') + ' 👋'; }
     const stats = $('#stats-row'); if (stats) stats.innerHTML = `<div class="stat-card"><div class="stat-n">${open.length}</div><div class="stat-l">Open</div></div><div class="stat-card late"><div class="stat-n">${late.length}</div><div class="stat-l">Late</div></div><div class="stat-card"><div class="stat-n">${mine.length}</div><div class="stat-l">My Work</div></div><div class="stat-card"><div class="stat-n">${refunded.length}</div><div class="stat-l">Refunds</div></div>`;
-    const stages = getStages(), stageCounts = {}; stages.forEach(s => stageCounts[s.stageCode] = 0); open.forEach(o => { const s = String(o.currentStage || 'STOCK_CHECK').toUpperCase(); stageCounts[s] = (stageCounts[s] || 0) + 1; });
+    const stageCounts = {}; stages.forEach(s => stageCounts[s.stageCode] = 0); open.forEach(o => { const s = String(o.currentStage || 'STOCK_CHECK').toUpperCase(); stageCounts[s] = (stageCounts[s] || 0) + 1; });
     const chartStages = $('#chart-stages'); if (chartStages) { const rows = stages.map(s => ({ l: (s.stageName || s.stageCode).slice(0, 14), v: stageCounts[s.stageCode] || 0, c: (stageCounts[s.stageCode] || 0) > 10 ? 'hot' : '' })).filter(r => r.v > 0); chartStages.innerHTML = rows.length ? barHtml(rows) : '<div class="empty-hint">No stage data</div>'; }
     const chartDelay = $('#chart-delay'); if (chartDelay) { const buckets = { 'On time': 0, '1-9 hrs': 0, '10-45 hrs': 0, '45+ hrs': 0 }; open.forEach(o => { const d = delayVal(o); if (d <= 0) buckets['On time']++; else if (d < 10) buckets['1-9 hrs']++; else if (d < 45) buckets['10-45 hrs']++; else buckets['45+ hrs']++; }); chartDelay.innerHTML = barHtml(Object.keys(buckets).map(k => ({ l: k, v: buckets[k], c: k === 'On time' ? 'ok' : 'hot' }))); }
     const chartMine = $('#chart-mine'); if (chartMine) { const mineByStage = {}; mine.forEach(o => { const s = String(o.currentStage || 'OTHER').toUpperCase(); mineByStage[s] = (mineByStage[s] || 0) + 1; }); const rows = Object.keys(mineByStage).map(s => ({ l: stageLabel(s).slice(0, 12), v: mineByStage[s] })); chartMine.innerHTML = rows.length ? barHtml(rows) : '<div class="empty-hint">No pending work</div>'; }
@@ -635,6 +652,6 @@
   function onCourierChange() {}
   async function clearCache() { toast('Refreshing…'); await refresh(); }
 
-  window.App = { boot, doLogin, doLogout, refresh, setView, toggleSidebar, toggleCollapse, toggleTheme, globalSearch, openDetail, closeDetail, doStage, doDecision: doStage, saveCourier, saveOrderEdit, savePriority, onCourierChange, renderKanban, renderFmsSheet, renderRefund, clearCache, clearKanbanFilters };
+  window.App = { boot, doLogin, doLogout, refresh, setView, toggleSidebar, toggleCollapse, toggleTheme, globalSearch, openDetail, closeDetail, doStage, doDecision: doStage, saveCourier, saveOrderEdit, savePriority, onCourierChange, renderKanban, renderFmsSheet, renderRefund, clearCache, clearKanbanFilters, clearDashFilters, renderDashboard };
   document.addEventListener('DOMContentLoaded', function () { initTheme(); boot(); });
 })();
