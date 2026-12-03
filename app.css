@@ -1243,3 +1243,25 @@ button, input, select, textarea { font-family: inherit; }
   font-size: 12px;
   padding: 6px 10px;
 }
+
+
+/* ── Universal filter bar ──────────────────────────────────────── */
+.filter-bar, .kanban-toolbar, .fms-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 14px;
+  align-items: center;
+}
+.filter-bar input, .filter-bar select,
+.kanban-toolbar input, .kanban-toolbar select,
+.fms-toolbar input, .fms-toolbar select {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  min-width: 120px;
+}
+.filter-bar input[type="search"] { flex: 1; min-width: 160px; }
