@@ -423,10 +423,20 @@
     return p;
   }
 
-  function promptInput(title, placeholder) {
+  function promptInput(title, placeholder, msg) {
     return new Promise(resolve => {
-      const val = window.prompt(title + (placeholder ? '\n(' + placeholder + ')' : ''));
-      resolve(val === null ? null : String(val).trim());
+      const overlay = $('#input-overlay'), titleEl = $('#input-title'), msgEl = $('#input-msg'),
+            field = $('#input-field'), okBtn = $('#input-ok'), cancelBtn = $('#input-cancel');
+      if (!overlay) { resolve(window.prompt(title) || null); return; }
+      if (titleEl) titleEl.textContent = title || 'Input';
+      if (msgEl) msgEl.textContent = msg || '';
+      if (field) { field.value = ''; field.placeholder = placeholder || ''; }
+      overlay.style.display = 'flex';
+      setTimeout(() => field && field.focus(), 50);
+      const cleanup = () => { overlay.style.display = 'none'; okBtn.onclick = null; cancelBtn.onclick = null; field.onkeydown = null; };
+      okBtn.onclick = () => { const v = field.value.trim(); cleanup(); resolve(v); };
+      cancelBtn.onclick = () => { cleanup(); resolve(null); };
+      field.onkeydown = (e) => { if (e.key === 'Enter') okBtn.onclick(); if (e.key === 'Escape') cancelBtn.onclick(); };
     });
   }
   async function doStage(orderId, toStage, decision) {
@@ -455,6 +465,10 @@
       const days = await promptInput('How many days more needed?', 'e.g. 10');
       if (days === null) return;
       if (days) { extra = 'Need ' + days + ' more day(s)'; notes = [notes, extra].filter(Boolean).join(' · '); }
+    } else if (decision === 'Partial') {
+      const qty = await promptInput('Partial stock — how many available?', 'e.g. 2 of 5', 'Enter available quantity or note');
+      if (qty === null) return;
+      if (qty) notes = [notes, 'Partial: ' + qty].filter(Boolean).join(' · ');
     } else if (decision === 'Refund') {
       const reason = await promptInput('Refund reason (optional)', '');
       if (reason === null) return;
