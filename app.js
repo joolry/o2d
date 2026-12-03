@@ -16,25 +16,30 @@
   const DECISION_FLOW = {
     STOCK_CHECK: [
       { to: 'READY_PACKING', label: 'YES — Stock Available', decision: 'Available', class: 'primary' },
-      { to: 'VENDOR_CONTACT', label: 'NO — Contact Vendor', decision: 'Not Available', class: 'warn' }
+      { to: 'VENDOR_CONTACT', label: 'NO — Contact Vendor', decision: 'Not Available', class: 'warn' },
+      { to: 'DELAYED', label: 'Partial Stock', decision: 'Partial', class: '' }
     ],
     VENDOR_CONTACT: [
       { to: 'VENDOR_ARRANGE', label: 'Within 1 Week', decision: 'Within_1_Week', class: 'primary' },
       { to: 'DELAYED', label: 'More than 1 Week', decision: 'More_Than_1_Week', class: 'warn' },
-      { to: 'CLIENT_DECISION', label: 'Unavailable', decision: 'Unavailable', class: 'danger' }
+      { to: 'CLIENT_DECISION', label: 'Unavailable', decision: 'Unavailable', class: 'danger' },
+      { to: 'VENDOR_FOLLOWUP', label: 'Need Follow-up', decision: 'Need_Followup', class: '' }
     ],
     VENDOR_ARRANGE: [
-      { to: 'READY_PACKING', label: 'Arranged → Ready Packing', decision: 'Arranged', class: 'primary' },
-      { to: 'VENDOR_FOLLOWUP', label: 'Pending → Follow-up', decision: 'Pending', class: 'warn' }
+      { to: 'READY_PACKING', label: 'Arranged', decision: 'Arranged', class: 'primary' },
+      { to: 'VENDOR_FOLLOWUP', label: 'Pending', decision: 'Pending', class: 'warn' },
+      { to: 'CLIENT_DECISION', label: 'Cannot Arrange', decision: 'Cannot_Arrange', class: 'danger' }
     ],
     VENDOR_FOLLOWUP: [
-      { to: 'READY_PACKING', label: 'YES — Product Received', decision: 'Received', class: 'primary' },
-      { to: 'VENDOR_FOLLOWUP', label: 'NO — Continue Follow-up', decision: 'Not_Received', class: 'warn' }
+      { to: 'READY_PACKING', label: 'YES — Received', decision: 'Received', class: 'primary' },
+      { to: 'VENDOR_FOLLOWUP', label: 'NO — Continue', decision: 'Not_Received', class: 'warn' },
+      { to: 'CLIENT_DECISION', label: 'Still Unavailable', decision: 'Still_Unavailable', class: 'danger' }
     ],
     CLIENT_DECISION: [
       { to: 'READY_PACKING', label: 'Similar Option', decision: 'Similar_Product', class: 'primary' },
       { to: 'REFUND_PROCESS', label: 'Refund', decision: 'Refund', class: 'danger' },
-      { to: 'VENDOR_FOLLOWUP', label: 'Wait', decision: 'Wait', class: '' }
+      { to: 'VENDOR_FOLLOWUP', label: 'Wait', decision: 'Wait', class: '' },
+      { to: 'DELAYED', label: 'Need More Time', decision: 'Need_Time', class: 'warn' }
     ],
     DELAYED: [
       { to: 'CLIENT_DECISION', label: 'Contact Client', decision: 'Contact_Client', class: 'primary' },
@@ -69,7 +74,18 @@
   function isTerminal(stage) { return ['DISPATCHED', 'REFUNDED', 'CANCELLED'].indexOf(String(stage || '').toUpperCase()) !== -1; }
   function stageLabel(code) { return STAGE_LABELS[String(code || '').toUpperCase()] || code || '—'; }
   function getStages() { return (state.stages && state.stages.length) ? state.stages : DEFAULT_STAGES; }
-  function setLoading(on) { state.loading = on; const el = $('#global-loading'); if (el) { el.style.display = on ? 'flex' : 'none'; el.innerHTML = on ? '<span class="spinner"></span> Loading...' : ''; } }
+  function setLoading(on) { 
+    state.loading = on; 
+    const el = $('#global-loading'); 
+    if (el) { 
+      if (on) {
+        el.style.display = 'flex';
+        el.innerHTML = '<div class="center-loader"><div class="loading-ring"></div><div class="loading-text">Processing...</div></div>';
+      } else {
+        el.style.display = 'none';
+      }
+    } 
+  }
   function hideLoadingOverlay() { const el = $('#loading-overlay'); if (el) el.classList.add('hidden'); }
   function toast(msg, type) { const el = $('#toast'); if (!el) return; el.textContent = msg; el.className = 'toast show' + (type === 'error' ? ' error' : type === 'ok' ? ' ok' : ''); clearTimeout(el._t); el._t = setTimeout(() => { el.className = 'toast'; }, 2800); }
   function confirmDialog(title, msg) {
@@ -286,6 +302,7 @@
   async function doStage(orderId, toStage, decision) {
     orderId = orderId || state.selected;
     if (!orderId) { toast('No order selected', 'error'); return; }
+    toast('Processing...', 'ok');
     const notes = $('#d-notes') ? $('#d-notes').value : '';
     const confirmed = await confirmDialog('Move Stage', 'Move to ' + stageLabel(toStage) + (decision ? ' (' + decision.replace(/_/g, ' ') + ')' : '') + '?');
     if (!confirmed) return;
