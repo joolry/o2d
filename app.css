@@ -1318,3 +1318,20 @@ button, input, select, textarea { font-family: inherit; }
   font-size: 14px;
 }
 .input-field:focus { outline: none; border-color: var(--primary); }
+
+/* Premium items table */
+.items-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; }
+.items-table th { text-align: left; padding: 8px 10px; background: var(--surface-2); font-weight: 600; border-bottom: 1px solid var(--border); }
+.items-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.items-table tfoot td { font-weight: 700; background: var(--surface-2); }
+.items-table tr:hover td { background: var(--primary-soft); }
+
+/* Timeline who */
+.tl-who { font-weight: 600; color: var(--primary); }
+
+/* Journey polish */
+.journey-item.done .j-num { background: var(--ok); color: #fff; }
+.journey-item.current .j-num { background: var(--primary); color: #fff; box-shadow: 0 0 0 3px var(--primary-soft); }
+.journey-item.future .j-num { background: var(--surface-2); color: var(--text-muted); }
+.j-badge.done { background: var(--ok-soft); color: var(--ok); }
+.j-badge.current { background: var(--primary-soft); color: var(--primary); }
