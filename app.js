@@ -475,33 +475,47 @@
   }
 
 
-  // ── Serial save queue (uses existing recordStageEvent) ─────────────────
-  const _saveQueue = [];
-  let _saving = false;
-  function processQueue() {
-    if (_saving || !_saveQueue.length) return;
-    _saving = true;
-    const m = _saveQueue.shift();
-    rpc('recordStageEvent', [m.orderId, m.toStage, m.decision || '', m.notes || '', ''], 90000)
-      .then(res => {
-        if (res && res.success) {
-          // silent success — UI already updated
-        } else {
-          // silent retry once
-          setTimeout(() => rpc('recordStageEvent', [m.orderId, m.toStage, m.decision || '', m.notes || '', ''], 60000).catch(()=>{}), 3000);
-        }
-      })
-      .catch(() => {
-        setTimeout(() => rpc('recordStageEvent', [m.orderId, m.toStage, m.decision || '', m.notes || '', ''], 60000).catch(()=>{}), 3000);
-      })
-      .finally(() => {
-        _saving = false;
-        setTimeout(processQueue, 400);
+  // ── Batch collector (sends many moves in one RPC) ───────────────────────
+  let _batch = [];
+  let _batchTimer = null;
+  function flushBatch() {
+    if (!_batch.length) return;
+    const moves = _batch.slice();
+    _batch = [];
+    rpc('batchRecordStageEvents', [moves], 120000).then(res => {
+      if (res && res.success) {
+        toast('Saved ' + (res.ok || moves.length) + ' moves', 'ok');
+      } else {
+        const err = (res && res.error) || 'unknown';
+        console.error('Batch failed:', err, res);
+        toast('Batch failed: ' + err + ' — trying one-by-one', 'warn');
+        // Fallback: save individually
+        moves.forEach((m, i) => {
+          setTimeout(() => {
+            rpc('recordStageEvent', [m.orderId, m.toStage, m.decision || '', m.notes || '', ''], 60000)
+              .then(r => { if (r && r.success) toast('Saved ' + m.orderId, 'ok'); })
+              .catch(() => {});
+          }, i * 1500);
+        });
+      }
+    }).catch(e => {
+      console.error('Batch error:', e);
+      toast('Batch error — trying one-by-one', 'warn');
+      moves.forEach((m, i) => {
+        setTimeout(() => {
+          rpc('recordStageEvent', [m.orderId, m.toStage, m.decision || '', m.notes || '', ''], 60000)
+            .then(r => { if (r && r.success) toast('Saved ' + m.orderId, 'ok'); })
+            .catch(() => {});
+        }, i * 1500);
       });
+    });
   }
   function queueMove(orderId, toStage, decision, notes) {
-    _saveQueue.push({ orderId, toStage, decision, notes });
-    processQueue();
+    _batch.push({ orderId, toStage, decision: decision || '', notes: notes || '' });
+    clearTimeout(_batchTimer);
+    // Flush after 1.2s of quiet, or immediately if 10+ pending
+    if (_batch.length >= 10) flushBatch();
+    else _batchTimer = setTimeout(flushBatch, 1200);
   }
 
   function promptInput(title, placeholder, msg, options) {
@@ -582,13 +596,13 @@
       const card = document.querySelector(`[data-oid="${orderId}"]`);
       if (card) card.classList.add('moving');
     }
-    toast('Moved to ' + stageLabel(toStage), 'ok');
+    toast('Moved to ' + stageLabel(toStage) + ' · saving…', 'ok');
     if (state.selected === orderId) closeDetail();
     renderCurrentView();
 
     // Queue for batch save (many orders → one RPC)
     queueMove(orderId, toStage, decision, notes);
-    
+    toast('Queued ' + _batch.length, 'ok');
   }
 
   async function savePriority() {
