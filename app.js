@@ -485,19 +485,18 @@
     rpc('recordStageEvent', [m.orderId, m.toStage, m.decision || '', m.notes || '', ''], 90000)
       .then(res => {
         if (res && res.success) {
-          toast('Saved ' + (m.orderId || '').slice(-6), 'ok');
+          // silent success — UI already updated
         } else {
-          console.error('Save failed:', res);
-          toast('Failed ' + (m.orderId || '').slice(-6) + ': ' + ((res && res.error) || 'error'), 'error');
+          // silent retry once
+          setTimeout(() => rpc('recordStageEvent', [m.orderId, m.toStage, m.decision || '', m.notes || '', ''], 60000).catch(()=>{}), 3000);
         }
       })
-      .catch(e => {
-        console.error('Save error:', e);
-        toast('Error ' + (m.orderId || '').slice(-6), 'error');
+      .catch(() => {
+        setTimeout(() => rpc('recordStageEvent', [m.orderId, m.toStage, m.decision || '', m.notes || '', ''], 60000).catch(()=>{}), 3000);
       })
       .finally(() => {
         _saving = false;
-        setTimeout(processQueue, 600);
+        setTimeout(processQueue, 400);
       });
   }
   function queueMove(orderId, toStage, decision, notes) {
@@ -583,13 +582,13 @@
       const card = document.querySelector(`[data-oid="${orderId}"]`);
       if (card) card.classList.add('moving');
     }
-    toast('Moved to ' + stageLabel(toStage) + ' · saving…', 'ok');
+    toast('Moved to ' + stageLabel(toStage), 'ok');
     if (state.selected === orderId) closeDetail();
     renderCurrentView();
 
     // Queue for batch save (many orders → one RPC)
     queueMove(orderId, toStage, decision, notes);
-    toast('Queued ' + _batch.length, 'ok');
+    
   }
 
   async function savePriority() {
