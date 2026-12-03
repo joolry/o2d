@@ -570,23 +570,33 @@
     // Queue the write so rapid clicks don't race
     _pendingOrders.add(orderId);
     queueWrite(orderId, async () => {
-      try {
-        const res = await rpc('recordStageEvent', [orderId, toStage, decision || '', notes, '']);
-        if (res && res.success && extra && (toStage === 'DISPATCH' || toStage === 'TRACKING_UPDATE')) {
-          // Also write courier/AWB to dedicated columns
-          const m = notes.match(/Courier: ([^·|]+)/);
-          const a = notes.match(/AWB: ([^·|]+)/);
-          if (m || a) await rpc('updateCourier', [orderId, m ? m[1].trim() : '', a ? a[1].trim() : '', 'No']).catch(()=>{});
+      let attempts = 0, res = null, lastErr = null;
+      while (attempts < 3) {
+        attempts++;
+        try {
+          // Longer timeout for slow GAS
+          res = await rpc('recordStageEvent', [orderId, toStage, decision || '', notes, ''], 90000);
+          if (res && res.success) break;
+          lastErr = (res && res.error) || 'failed';
+        } catch (e) {
+          lastErr = e && e.message ? e.message : 'network';
+          res = null;
         }
-        if (!res || !res.success) {
+        if (attempts < 3) await new Promise(r => setTimeout(r, 1500 * attempts));
+      }
+      try {
+        if (res && res.success) {
+          if (extra && (toStage === 'DISPATCH' || toStage === 'TRACKING_UPDATE')) {
+            const m = notes.match(/Courier: ([^·|]+)/);
+            const a = notes.match(/AWB: ([^·|]+)/);
+            if (m || a) await rpc('updateCourier', [orderId, m ? m[1].trim() : '', a ? a[1].trim() : '', 'No'], 60000).catch(()=>{});
+          }
+          toast('Saved to ' + stageLabel(toStage), 'ok');
+        } else {
           if (order && prevStage) order.currentStage = prevStage;
           renderCurrentView();
-          toast((res && res.error) || 'Failed — reverted', 'error');
+          toast('Save timed out — reverted. ' + (lastErr || ''), 'error');
         }
-      } catch (e) {
-        if (order && prevStage) order.currentStage = prevStage;
-        renderCurrentView();
-        toast('Network error — reverted', 'error');
       } finally {
         _pendingOrders.delete(orderId);
       }
