@@ -475,12 +475,13 @@
   }
 
 
-  // ── Write queue (prevents race on rapid clicks) ─────────────────────────
+  // ── Light write queue (per-order, non-blocking) ─────────────────────────
   const _pendingOrders = new Set();
-  let _writeChain = Promise.resolve();
-  function queueWrite(fn) {
-    const p = _writeChain.then(fn).catch(() => {});
-    _writeChain = p;
+  const _orderChains = {};
+  function queueWrite(orderId, fn) {
+    const prev = _orderChains[orderId] || Promise.resolve();
+    const p = prev.then(fn).catch(() => {});
+    _orderChains[orderId] = p;
     return p;
   }
 
@@ -521,7 +522,7 @@
   async function doStage(orderId, toStage, decision) {
     orderId = orderId || state.selected;
     if (!orderId) { toast('No order selected', 'error'); return; }
-    if (_pendingOrders.has(orderId)) { toast('Please wait — previous move still saving', 'warn'); return; }
+    // Allow rapid clicks — writes are queued per order
     const order = (state.orders || []).find(o => o.orderId === orderId);
     const fromStage = order ? String(order.currentStage || 'STOCK_CHECK').toUpperCase() : '';
     if (!canDoStage(fromStage)) { toast('You cannot move orders from ' + stageLabel(fromStage), 'error'); return; }
@@ -562,13 +563,13 @@
       const card = document.querySelector(`[data-oid="${orderId}"]`);
       if (card) card.classList.add('moving');
     }
-    toast('Moved to ' + stageLabel(toStage), 'ok');
+    toast('Moved to ' + stageLabel(toStage) + ' · saving…', 'ok');
     if (state.selected === orderId) closeDetail();
     renderCurrentView();
 
     // Queue the write so rapid clicks don't race
     _pendingOrders.add(orderId);
-    queueWrite(async () => {
+    queueWrite(orderId, async () => {
       try {
         const res = await rpc('recordStageEvent', [orderId, toStage, decision || '', notes, '']);
         if (res && res.success && extra && (toStage === 'DISPATCH' || toStage === 'TRACKING_UPDATE')) {
