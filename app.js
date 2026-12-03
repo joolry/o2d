@@ -475,13 +475,18 @@
   }
 
 
-  // ── Light write queue (per-order, non-blocking) ─────────────────────────
+  // ── Global serial write queue (prevents GAS overload) ───────────────────
   const _pendingOrders = new Set();
-  const _orderChains = {};
+  let _writeChain = Promise.resolve();
+  let _writeCount = 0;
   function queueWrite(orderId, fn) {
-    const prev = _orderChains[orderId] || Promise.resolve();
-    const p = prev.then(fn).catch(() => {});
-    _orderChains[orderId] = p;
+    const p = _writeChain.then(async () => {
+      // Small gap between writes so GAS/Sheets don't choke
+      if (_writeCount > 0) await new Promise(r => setTimeout(r, 800));
+      _writeCount++;
+      return fn();
+    }).catch(() => {});
+    _writeChain = p;
     return p;
   }
 
