@@ -80,7 +80,8 @@
     if (el) { 
       if (on) {
         el.style.display = 'flex';
-        el.innerHTML = '<div class="center-loader"><div class="loading-ring"></div><div class="loading-text">Processing...</div></div>';
+        el.textContent = 'Syncing…';
+        el.classList.remove('full');
       } else {
         el.style.display = 'none';
       }
@@ -123,7 +124,10 @@
 
   function showApp() {
     $('#login-screen').style.display = 'none';
-    $('#app-screen').style.display = 'flex';
+    const app = $('#app-screen');
+    app.style.display = 'flex';
+    app.classList.add('app-enter');
+    setTimeout(() => app.classList.remove('app-enter'), 600);
     if (state.user) {
       if (!state.user.allowedStages && state.user.allowedBoxes) state.user.allowedStages = state.user.allowedBoxes;
       state.allowedStages = state.user.allowedStages || [];
@@ -222,7 +226,7 @@
       const decisions = DECISION_FLOW[stage.stageCode] || [];
       return `<div class="kanban-col"><div class="kanban-col-head">${esc(stage.stageName || stage.stageCode)} <span class="count">${colOrders.length}</span></div><div class="kanban-cards">${colOrders.length ? colOrders.slice(0, 20).map(o => {
         const btns = decisions.slice(0, 2).map(d => `<button class="kc-move ${d.class}" onclick="event.stopPropagation();App.doStage('${esc(o.orderId)}','${d.to}','${d.decision}')">${esc(d.label.split('→')[0].trim())}</button>`).join('');
-        return `<div class="kanban-card ${delayVal(o) > 0 ? 'late' : ''}"><div onclick="App.openDetail('${esc(o.orderId)}')"><div class="kc-id">${esc(o.orderId)}</div><div class="kc-name">${esc(o.clientName || '—')}</div><div class="kc-meta">${money(o.orderValue)} · ${esc(o.city || '')}</div>${delayVal(o) > 0 ? `<div class="kc-late">+${delayVal(o).toFixed(0)}h</div>` : ''}</div>${btns}</div>`;
+        return `<div class="kanban-card ${delayVal(o) > 0 ? 'late' : ''}" data-oid="${esc(o.orderId)}"><div onclick="App.openDetail('${esc(o.orderId)}')"><div class="kc-id">${esc(o.orderId)}</div><div class="kc-name">${esc(o.clientName || '—')}</div><div class="kc-meta">${money(o.orderValue)} · ${esc(o.city || '')}</div>${delayVal(o) > 0 ? `<div class="kc-late">+${delayVal(o).toFixed(0)}h</div>` : ''}</div>${btns}</div>`;
       }).join('') : '<div class="empty-hint small">Empty</div>'}</div></div>`;
     }).join('');
     const cities = [...new Set((state.orders || []).map(o => o.city).filter(Boolean))].sort(), couriers = [...new Set((state.orders || []).map(o => o.courier).filter(Boolean))].sort();
@@ -294,7 +298,9 @@
       const code = String(st.stageCode || '').toUpperCase(), isDone = completedStages.has(code) && code !== current, isCurrent = code === current;
       let statusClass = 'future', statusText = 'Not started'; if (isDone) { statusClass = 'done'; statusText = 'Completed'; } if (isCurrent) { statusClass = 'current'; statusText = 'In progress'; }
       const stageEvents = events.filter(e => String(e.toStage || '').toUpperCase() === code), lastEvent = stageEvents[stageEvents.length - 1];
-      html += `<div class="journey-item ${statusClass}"><div class="j-num">${idx + 1}</div><div class="j-body"><div class="j-title"><strong>${esc(st.stageName || code)}</strong><span class="j-badge ${statusClass}">${statusText}</span></div><div class="j-meta">${esc(st.defaultOwner || '—')} · Planned: ${st.tatOfficeHours || st.tatOfficeDays || '—'} hrs${isCurrent ? ` · Due: ${nextDue}` : ''}</div>${lastEvent ? `<div class="j-actual">${esc(shortDate(lastEvent.eventTimestamp))} · ${esc(lastEvent.doneBy || '')}</div>` : ''}${lastEvent && lastEvent.notes ? `<div class="j-note">${esc(lastEvent.notes)}</div>` : ''}</div></div>`;
+      const stageDecisions = isCurrent ? (DECISION_FLOW[code] || []) : [];
+      const btnsHtml = stageDecisions.length ? '<div class="j-actions">' + stageDecisions.map(d => `<button class="btn ${d.class || ''}" style="font-size:12px;padding:7px 12px;margin:3px" onclick="App.doStage(null,'${d.to}','${d.decision}')">${esc(d.label)}</button>`).join('') + '</div>' : '';
+      html += `<div class="journey-item ${statusClass}"><div class="j-num">${idx + 1}</div><div class="j-body"><div class="j-title"><strong>${esc(st.stageName || code)}</strong><span class="j-badge ${statusClass}">${statusText}</span></div><div class="j-meta">${esc(st.defaultOwner || '—')} · Planned: ${st.tatOfficeHours || st.tatOfficeDays || '—'} hrs${isCurrent ? ` · Due: ${nextDue}` : ''}</div>${lastEvent ? `<div class="j-actual">${esc(shortDate(lastEvent.eventTimestamp))} · ${esc(lastEvent.doneBy || '')}</div>` : ''}${lastEvent && lastEvent.notes ? `<div class="j-note">${esc(lastEvent.notes)}</div>` : ''}${btnsHtml}</div></div>`;
     });
     html += '</div>'; container.innerHTML = html;
   }
@@ -302,16 +308,35 @@
   async function doStage(orderId, toStage, decision) {
     orderId = orderId || state.selected;
     if (!orderId) { toast('No order selected', 'error'); return; }
-    toast('Processing...', 'ok');
     const notes = $('#d-notes') ? $('#d-notes').value : '';
-    const confirmed = await confirmDialog('Move Stage', 'Move to ' + stageLabel(toStage) + (decision ? ' (' + decision.replace(/_/g, ' ') + ')' : '') + '?');
-    if (!confirmed) return;
-    setLoading(true);
+
+    // Instant optimistic update — WhatsApp speed
+    const order = (state.orders || []).find(o => o.orderId === orderId);
+    const prevStage = order ? order.currentStage : null;
+    if (order) {
+      order.currentStage = toStage;
+      order.overallStatus = toStage === 'DISPATCHED' ? 'Completed' : toStage === 'REFUNDED' ? 'Refunded' : 'Open';
+      // small visual feedback
+      const card = document.querySelector(`[data-oid="${orderId}"]`);
+      if (card) card.classList.add('moving');
+    }
+    toast('Moved to ' + stageLabel(toStage), 'ok');
+    if (state.selected === orderId) closeDetail();
+    renderCurrentView();
+
+    // Background sync — no overlay
     try {
       const res = await rpc('recordStageEvent', [orderId, toStage, decision || '', notes, '']);
-      if (res && res.success) { toast('Stage updated', 'ok'); closeDetail(); await refresh(true); }
-      else toast((res && res.error) || 'Failed', 'error');
-    } finally { setLoading(false); }
+      if (!res || !res.success) {
+        if (order && prevStage) order.currentStage = prevStage;
+        renderCurrentView();
+        toast((res && res.error) || 'Failed — reverted', 'error');
+      }
+    } catch (e) {
+      if (order && prevStage) order.currentStage = prevStage;
+      renderCurrentView();
+      toast('Network error — reverted', 'error');
+    }
   }
 
   async function savePriority() {
