@@ -105,10 +105,15 @@
   function delayVal(o) { const d = parseFloat(o.delayOfficeHrs); return isNaN(d) ? 0 : d; }
   function fmtDelay(hrs) {
     if (!hrs || hrs <= 0) return 'On time';
-    const d = Math.floor(hrs / 24), h = Math.round(hrs % 24);
-    if (d > 0 && h > 0) return d + 'd ' + h + 'h late';
-    if (d > 0) return d + ' day' + (d > 1 ? 's' : '') + ' late';
-    return Math.round(hrs) + 'h late';
+    const totalMin = Math.round(hrs * 60);
+    const d = Math.floor(totalMin / (24 * 60));
+    const h = Math.floor((totalMin % (24 * 60)) / 60);
+    const m = totalMin % 60;
+    const parts = [];
+    if (d) parts.push(d + ' day' + (d > 1 ? 's' : ''));
+    if (h) parts.push(h + ' hr' + (h > 1 ? 's' : ''));
+    if (m && !d) parts.push(m + ' min');
+    return (parts.join(' ') || Math.round(hrs) + 'h') + ' late';
   }
   function shortDate(s) { if (!s) return '—'; const t = String(s).replace('T', ' '); return t.length > 16 ? t.slice(5, 16) : t.slice(0, 16); }
   function isOverdue(o) { if (!o.nextActionDue) return false; try { return new Date(String(o.nextActionDue).replace(' ', 'T')) < new Date(); } catch (e) { return false; } }
@@ -384,7 +389,10 @@
       if (!items.length) itemsBox.innerHTML = '<div class="empty-hint small">No items</div>';
       else {
         const total = items.reduce((s, it) => s + (Number(it.value) || 0), 0);
-        itemsBox.innerHTML = `<table class="items-table"><thead><tr><th>Product</th><th>SKU</th><th>Variant</th><th>Qty</th><th>Value</th></tr></thead><tbody>${items.map(it => `<tr><td>${esc(it.productName || '—')}</td><td>${esc(it.sku || '—')}</td><td>${esc(it.variant || '—')}</td><td>${it.qty || 1}</td><td>${money(it.value)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="4">Total</td><td>${money(total)}</td></tr></tfoot></table>`;
+        itemsBox.innerHTML = `<table class="items-table"><thead><tr><th>Product</th><th>SKU</th><th>Variant</th><th>Qty</th><th>Value</th></tr></thead><tbody>${items.map(it => {
+          const val = Number(it.value || it.itemValue || 0);
+          return `<tr><td class="item-name">${esc(it.productName || '—')}</td><td>${esc(it.sku || '—')}</td><td>${esc(it.variant || '—')}</td><td class="qty">${it.qty || 1}</td><td class="val">${val ? money(val) : '—'}</td></tr>`;
+        }).join('')}</tbody><tfoot><tr><td colspan="4">Total</td><td>${money(total)}</td></tr></tfoot></table>`;
       }
     }
     const actions = $('#d-boxes'); if (actions) actions.innerHTML = renderActions(o);
@@ -392,8 +400,11 @@
     const timeline = $('#d-timeline'); if (timeline) {
       const events = o.events || [];
       const nameOf = (email) => {
-        const u = (state.users || []).find(x => String(x.username||'').toLowerCase() === String(email||'').toLowerCase());
-        return u ? (u.name || email) : (email || '—');
+        const e = String(email||'').toLowerCase();
+        const u = (state.users || []).find(x => String(x.username||'').toLowerCase() === e);
+        if (u && u.name) return u.name;
+        if (e.includes('@')) return e.split('@')[0].replace(/[._]/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+        return e || '—';
       };
       timeline.innerHTML = events.length ? events.map(ev => {
         const ts = ev.eventTimestamp ? String(ev.eventTimestamp).replace('T',' ') : '—';
@@ -409,7 +420,7 @@
   function renderActions(order) {
     const stage = String(order.currentStage || 'STOCK_CHECK').toUpperCase();
     const decisions = canDoStage(stage) ? (DECISION_FLOW[stage] || []) : [];
-    let html = `<div class="action-current">Current: <strong>${esc(stageLabel(stage))}</strong></div>`;
+    let html = '';
     if (decisions.length && !isTerminal(stage)) {
       html += '<div class="action-buttons">';
       decisions.forEach(d => { html += `<button class="btn ${d.class}" onclick="App.doStage(null,'${d.to}','${d.decision}')">${esc(d.label)}</button>`; });
@@ -428,12 +439,23 @@
     const decisions = DECISION_FLOW[current] || [];
     let html = '<div class="journey-list">';
     stages.forEach((st, idx) => {
-      const code = String(st.stageCode || '').toUpperCase(), isDone = completedStages.has(code) && code !== current, isCurrent = code === current;
-      let statusClass = 'future', statusText = 'Not started'; if (isDone) { statusClass = 'done'; statusText = 'Completed'; } if (isCurrent) { statusClass = 'current'; statusText = 'In progress'; }
+      const code = String(st.stageCode || '').toUpperCase(), isCurrent = code === current;
+      const currentIdx = stages.findIndex(s => String(s.stageCode||'').toUpperCase() === current);
+      const isDone = idx < currentIdx || (completedStages.has(code) && !isCurrent);
+      let statusClass = 'future', statusText = 'Not started';
+      if (isDone) { statusClass = 'done'; statusText = 'Done'; }
+      if (isCurrent) { statusClass = 'current'; statusText = 'In progress'; }
       const stageEvents = events.filter(e => String(e.toStage || '').toUpperCase() === code), lastEvent = stageEvents[stageEvents.length - 1];
       const stageDecisions = (isCurrent && canDoStage(code)) ? (DECISION_FLOW[code] || []) : [];
       const btnsHtml = stageDecisions.length ? '<div class="j-actions">' + stageDecisions.map(d => `<button class="btn ${d.class || ''}" style="font-size:12px;padding:7px 12px;margin:3px" onclick="App.doStage(null,'${d.to}','${d.decision}')">${esc(d.label)}</button>`).join('') + '</div>' : '';
-      const who = lastEvent ? (function(){ const u = (state.users||[]).find(x => String(x.username||'').toLowerCase()===String(lastEvent.doneBy||'').toLowerCase()); return u ? u.name : (lastEvent.doneBy||''); })() : '';
+      const who = lastEvent ? (function(){
+        const email = String(lastEvent.doneBy||'').toLowerCase();
+        const u = (state.users||[]).find(x => String(x.username||'').toLowerCase()===email);
+        if (u && u.name) return u.name;
+        // fallback: clean email to readable
+        if (email.includes('@')) return email.split('@')[0].replace(/[._]/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+        return email || '—';
+      })() : '';
       html += `<div class="journey-item ${statusClass}"><div class="j-num">${idx + 1}</div><div class="j-body"><div class="j-title"><strong>${esc(st.stageName || code)}</strong><span class="j-badge ${statusClass}">${statusText}</span></div><div class="j-meta">${esc(st.defaultOwner || '—')} · TAT: ${st.tatOfficeHours || st.tatOfficeDays || '—'}h${isCurrent ? ` · Due: ${nextDue}` : ''}</div>${lastEvent ? `<div class="j-actual">${esc(String(lastEvent.eventTimestamp||'').replace('T',' '))} · ${esc(who)}</div>` : ''}${lastEvent && lastEvent.notes ? `<div class="j-note">${esc(lastEvent.notes)}</div>` : ''}${btnsHtml}</div></div>`;
     });
     html += '</div>'; container.innerHTML = html;
