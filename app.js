@@ -106,14 +106,14 @@
   function fmtDelay(hrs) {
     if (!hrs || hrs <= 0) return 'On time';
     const totalMin = Math.round(hrs * 60);
-    const d = Math.floor(totalMin / (24 * 60));
-    const h = Math.floor((totalMin % (24 * 60)) / 60);
+    const d = Math.floor(totalMin / 1440);
+    const h = Math.floor((totalMin % 1440) / 60);
     const m = totalMin % 60;
-    const parts = [];
-    if (d) parts.push(d + ' day' + (d > 1 ? 's' : ''));
-    if (h) parts.push(h + ' hr' + (h > 1 ? 's' : ''));
-    if (m && !d) parts.push(m + ' min');
-    return (parts.join(' ') || Math.round(hrs) + 'h') + ' late';
+    let s = '';
+    if (d) s += d + 'd ';
+    if (h) s += h + 'h ';
+    if (m) s += m + 'm';
+    return (s.trim() || '0m') + ' late';
   }
   function shortDate(s) { if (!s) return '—'; const t = String(s).replace('T', ' '); return t.length > 16 ? t.slice(5, 16) : t.slice(0, 16); }
   function isOverdue(o) { if (!o.nextActionDue) return false; try { return new Date(String(o.nextActionDue).replace(' ', 'T')) < new Date(); } catch (e) { return false; } }
@@ -388,14 +388,15 @@
       const items = o.items || [];
       if (!items.length) itemsBox.innerHTML = '<div class="empty-hint small">No items</div>';
       else {
-        const total = items.reduce((s, it) => s + (Number(it.value) || 0), 0);
+        const total = items.reduce((s, it) => { const r = it.value || it.itemValue || it.Item_Value_INR || 0; return s + (Number(String(r).replace(/[^0-9.]/g, '')) || 0); }, 0);
         itemsBox.innerHTML = `<table class="items-table"><thead><tr><th>Product</th><th>SKU</th><th>Variant</th><th>Qty</th><th>Value</th></tr></thead><tbody>${items.map(it => {
-          const val = Number(it.value || it.itemValue || 0);
+          const raw = it.value || it.itemValue || it.Item_Value_INR || it.item_value_inr || 0;
+          const val = Number(String(raw).replace(/[^0-9.]/g, '')) || 0;
           return `<tr><td class="item-name">${esc(it.productName || '—')}</td><td>${esc(it.sku || '—')}</td><td>${esc(it.variant || '—')}</td><td class="qty">${it.qty || 1}</td><td class="val">${val ? money(val) : '—'}</td></tr>`;
         }).join('')}</tbody><tfoot><tr><td colspan="4">Total</td><td>${money(total)}</td></tr></tfoot></table>`;
       }
     }
-    const actions = $('#d-boxes'); if (actions) actions.innerHTML = renderActions(o);
+    // Actions removed — buttons live in Order Journey only
     renderOrderJourney(o);
     const timeline = $('#d-timeline'); if (timeline) {
       const events = o.events || [];
@@ -426,7 +427,7 @@
       decisions.forEach(d => { html += `<button class="btn ${d.class}" onclick="App.doStage(null,'${d.to}','${d.decision}')">${esc(d.label)}</button>`; });
       html += '</div>';
     }
-    html += '<div class="action-notes"><input id="d-notes" placeholder="Notes (optional)" /></div>';
+    // notes removed
     return html;
   }
 
