@@ -39,7 +39,6 @@
       { to: 'READY_PACKING', label: 'Similar Option', decision: 'Similar_Product', class: 'ok' },
       { to: 'REFUND_PROCESS', label: 'Refund', decision: 'Refund', class: 'danger' },
       { to: 'VENDOR_FOLLOWUP', label: 'Wait', decision: 'Wait', class: 'info' },
-      { to: 'DELAYED', label: 'Need More Time', decision: 'Need_Time', class: 'warn' }
     ],
     DELAYED: [
       { to: 'CLIENT_DECISION', label: 'Contact Client', decision: 'Contact_Client', class: 'primary' },
