@@ -320,8 +320,9 @@
     let list = filteredOrders({filter: filter === 'mine' ? 'mine' : filter, search: q, city, courier, priority});
     if (from || to) {
       list = list.filter(o => {
-        const d = String(o.orderDate || o.entryTime || '').slice(0, 10);
-        if (!d) return true;
+        const raw = o.orderDate || o.entryTime || o.expectedDispatchDate || o.stageStartAt || '';
+        const d = String(raw).slice(0, 10);
+        if (!d) return false;
         if (from && d < from) return false;
         if (to && d > to) return false;
         return true;
