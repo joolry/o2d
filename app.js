@@ -588,6 +588,13 @@
       const days = await promptInput('Expected in how many days?', 'e.g. 3');
       if (days === null) return;
       if (days) { extra = 'Expected in ' + days + ' day(s)'; notes = [notes, extra].filter(Boolean).join(' · '); }
+    } else if (decision === 'Not_Received') {
+      const followDate = await promptInput('Next follow-up date', 'YYYY-MM-DD', 'When to follow up again?');
+      if (followDate === null) return;
+      const note = await promptInput('Follow-up note (optional)', 'e.g. Vendor said 2 more days');
+      if (note === null) return;
+      extra = [followDate && ('Next follow-up: ' + followDate), note].filter(Boolean).join(' · ');
+      notes = [notes, extra].filter(Boolean).join(' · ');
     } else if (decision === 'More_Than_1_Week' || decision === 'Need_Time' || decision === 'Wait') {
       const days = await promptInput('How many days more needed?', 'e.g. 10');
       if (days === null) return;
