@@ -527,7 +527,7 @@
     processQueue();
   }
 
-  function promptInput(title, placeholder, msg, options) {
+  function promptInput(title, placeholder, msg, options, type) {
     return new Promise(resolve => {
       const overlay = $('#input-overlay'), titleEl = $('#input-title'), msgEl = $('#input-msg'),
             field = $('#input-field'), okBtn = $('#input-ok'), cancelBtn = $('#input-cancel');
@@ -549,7 +549,12 @@
         sel.innerHTML = '<option value="">— Select —</option>' + options.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
         inputEl = sel;
       } else {
-        if (field) { field.style.display = ''; field.value = ''; field.placeholder = placeholder || ''; }
+        if (field) {
+          field.style.display = '';
+          field.value = '';
+          field.placeholder = placeholder || '';
+          field.type = (type === 'date') ? 'date' : 'text';
+        }
         const sel = $('#input-select'); if (sel) sel.style.display = 'none';
         inputEl = field;
       }
@@ -588,7 +593,7 @@
       if (days === null) return;
       if (days) { extra = 'Expected in ' + days + ' day(s)'; notes = [notes, extra].filter(Boolean).join(' · '); }
     } else if (decision === 'Not_Received') {
-      const followDate = await promptInput('Next follow-up date', 'YYYY-MM-DD', 'When to follow up again?');
+      const followDate = await promptInput('Next follow-up date', '', 'When to follow up again?', null, 'date');
       if (followDate === null) return;
       const note = await promptInput('Follow-up note (optional)', 'e.g. Vendor said 2 more days');
       if (note === null) return;
@@ -654,7 +659,21 @@
 
   function onCourierChange() {}
   async function clearCache() { toast('Refreshing…'); await refresh(); }
+  async function hardRefresh() {
+    toast('Clearing cache…');
+    try {
+      if ('caches' in window) {
+        const names = await caches.keys();
+        await Promise.all(names.map(n => caches.delete(n)));
+      }
+      if (navigator.serviceWorker) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.unregister()));
+      }
+    } catch (e) {}
+    location.reload(true);
+  }
 
-  window.App = { boot, doLogin, doLogout, refresh, setView, toggleSidebar, toggleCollapse, toggleTheme, globalSearch, openDetail, closeDetail, doStage, doDecision: doStage, saveCourier, saveOrderEdit, savePriority, onCourierChange, renderKanban, renderFmsSheet, renderRefund, clearCache, clearKanbanFilters, clearDashFilters, renderDashboard };
+  window.App = { boot, doLogin, doLogout, refresh, setView, toggleSidebar, toggleCollapse, toggleTheme, globalSearch, openDetail, closeDetail, doStage, doDecision: doStage, saveCourier, saveOrderEdit, savePriority, onCourierChange, renderKanban, renderFmsSheet, renderRefund, clearCache, hardRefresh, clearKanbanFilters, clearDashFilters, renderDashboard };
   document.addEventListener('DOMContentLoaded', function () { initTheme(); boot(); });
 })();
