@@ -17,7 +17,7 @@
     STOCK_CHECK: [
       { to: 'READY_PACKING', label: 'YES — Stock Available', decision: 'Available', class: 'ok' },
       { to: 'VENDOR_CONTACT', label: 'NO — Contact Vendor', decision: 'Not Available', class: 'warn' },
-      { to: 'DELAYED', label: 'Partial Stock', decision: 'Partial', class: 'info' }
+      { to: 'VENDOR_CONTACT', label: 'Partial Stock', decision: 'Partial', class: 'info' }
     ],
     VENDOR_CONTACT: [
       { to: 'VENDOR_ARRANGE', label: 'Within 1 Week', decision: 'Within_1_Week', class: 'ok' },
