@@ -340,7 +340,7 @@
         colOrders = list.filter(o => String(o.currentStage || 'STOCK_CHECK').toUpperCase() === stage.stageCode);
       }
       const decisions = (stage.stageCode !== 'COMPLETED' && canDoStage(stage.stageCode)) ? (DECISION_FLOW[stage.stageCode] || []) : [];
-      return `<div class="kanban-col"><div class="kanban-col-head">${esc(stage.stageName || stage.stageCode)} <span class="count">${colOrders.length}</span></div><div class="kanban-cards">${colOrders.length ? colOrders.slice(0, 30).map(o => {
+      return `<div class="kanban-col"><div class="kanban-col-head">${esc(stage.stageName || stage.stageCode)} <span class="count">${colOrders.length}</span></div><div class="kanban-cards">${colOrders.length ? colOrders.map(o => {
         const delay = delayVal(o);
         const due = o.nextActionDue ? shortDate(o.nextActionDue) : '—';
         const plan = o.expectedDispatchDate ? shortDate(o.expectedDispatchDate) : (o.stageStartAt ? shortDate(o.stageStartAt) : '—');
